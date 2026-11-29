@@ -166,6 +166,13 @@ class _Html2Markdown {
       if (_isBlockNode(node)) {
         flushInline();
         buf.write(_block(node));
+      } else if (_hasBlockDescendant(node)) {
+        // 行内容器（如 Discuz `[font]` 转出的 `<font>`）里包着一整段块级内容：
+        // 必须继续按块递归，否则 `<p>`/`<h3>`/`<pre>` 会被 `_inline` 摊平成一行，
+        // 标题丢失 `#`、代码块退化成带反引号的行内代码、所有段落挤在同一段
+        // （52pojie 帖 2139538）。
+        flushInline();
+        buf.write(_blocksOf(node as dom.Element));
       } else {
         inlineRun.write(_inline(node));
       }
@@ -195,6 +202,15 @@ class _Html2Markdown {
 
   bool _isBlockNode(dom.Node node) =>
       node is dom.Element && _blockTags.contains(node.localName);
+
+  /// 行内容器里是否夹着块级元素（`<font>` 包 `<p>`/`<pre>`/`<h3>` 等）。
+  ///
+  /// 这类容器本身不在 [_blockTags] 里，但不能按行内摊平——摊平会丢标题层级、
+  /// 把块级内容塞进行内流。
+  static final _blockSelector = _blockTags.join(',');
+
+  bool _hasBlockDescendant(dom.Node node) =>
+      node is dom.Element && node.querySelector(_blockSelector) != null;
 
   String _block(dom.Node node) {
     if (node is! dom.Element) return '';
@@ -249,12 +265,26 @@ class _Html2Markdown {
 
   /// Code block：<pre> 内的 `<em>` 是「复制代码/隐藏代码」按钮，跳过；
   /// 代码文本一律取 `code.text`（hljs 的 `<span>` 会被扁平化为纯文本）。
+  ///
+  /// 一个 `<pre>` 里可能有**多个** `<code>`（作者在代码中间插了 `[font]`/`[size]`
+  /// 等 BBCode，Discuz 把它们渲染成 `<code>…</code><code>…</code>` 片段）：
+  /// 只取第一个会把后半段代码整段丢掉（52pojie 帖 2139538 的 JSON 与
+  /// `%USERPROFILE%` 示例），因此这里拼接全部 `<code>` 的文本。
   String _codeBlock(dom.Element pre) {
-    final code = pre.querySelector('code');
-    final raw = (code ?? pre).text;
+    final codes = pre.querySelectorAll('code');
+    final raw = codes.isEmpty
+        ? pre.text
+        : codes.map((c) => c.text).join();
     final text = _trimBlankLines(raw.replaceAll('\u00a0', ' '));
     if (text.isEmpty) return '';
-    final lang = _languageOf(code);
+    dom.Element? langSource;
+    for (final code in codes) {
+      if (_languageOf(code).isNotEmpty) {
+        langSource = code;
+        break;
+      }
+    }
+    final lang = _languageOf(langSource);
     return '```$lang\n$text\n```\n\n';
   }
 
@@ -304,9 +334,12 @@ class _Html2Markdown {
               depth: 0,
             ).trim(),
           );
-        } else if (_isBlockNode(child)) {
+        } else if (_isBlockNode(child) || _hasBlockDescendant(child)) {
           flushInline();
-          final block = _block(child).trim();
+          final block = (_isBlockNode(child)
+                  ? _block(child)
+                  : _blocksOf(child as dom.Element))
+              .trim();
           if (block.isNotEmpty) parts.add(block);
         } else {
           inlineRun.write(_inline(child));
@@ -436,6 +469,16 @@ class _Html2Markdown {
   /// BBCode 阅读场景转成 [appdata] 占位符（由 [_AttachmentCollector] 还原），
   /// 纯 Markdown 输出则转成普通链接。
   String? _attachment(dom.Element op) {
+    // 图片附件：真实图片地址只在 `file` / `zoomfile` 上（`src` 可能是 none.gif
+    // 占位），它的隐藏浮层 `.aimg_tip` 里也有一个「下载附件」链接——若先命中
+    // 链接，整张图会被换成附件卡片（52pojie 帖 1485179 表格里的两张截图因此
+    // 被识别成两个附件）。文件附件只有 filetype 图标（无 `file`/`zoomfile`），
+    // 仍走下方附件分支。
+    final img = op.querySelector('img');
+    final imgSrc =
+        (img?.attributes['file'] ?? img?.attributes['zoomfile'] ?? '').trim();
+    if (imgSrc.isNotEmpty && !isPlaceholderImageUrl(imgSrc)) return null;
+
     final link = op.querySelector('a[href*="mod=attachment"]');
     if (link == null) return null;
     final href = (link.attributes['href'] ?? '').trim();

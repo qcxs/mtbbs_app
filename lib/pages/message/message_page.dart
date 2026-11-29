@@ -172,6 +172,16 @@ class _MessagePageState extends State<MessagePage>
   /// 未读前移会改变它，因此不能再用 [_tabs] 直接换算下标。
   List<NoticeType> _displayTabs = const [];
 
+  /// TabBarView 的重建代次（作为它的 key，变化即整体重建 PageView）。
+  ///
+  /// PageView 的子页按**位置**复用（TabBarView 会给 children 加上下标 key），
+  /// 所以重排后「当前页下标上的 Tab」会换人：旧槽位被原地改写成另一个分组页，
+  /// 新 State 的 `initState` 立刻请求 `do=notice`，把用户**没点开**的提醒
+  /// 误置已读（未读前移 + 返回消息页时最易复现）。
+  /// 因此只要当前页下标上的 Tab id 变了，就换 key 让 PageView 连 PageController
+  /// 一起重建，初始页直接落在保住的选中项上——只挂载选中页，不碰其它分组。
+  int _tabViewEpoch = 0;
+
   /// 消息页 Tab 列表：用户设置（顺序/显隐）+ 站点实际有的视图 + 常用项自动前排。
   ///
   /// - `pm` = 私信，恒可用
@@ -251,6 +261,14 @@ class _MessagePageState extends State<MessagePage>
     final old = _tabCtl;
     // 上一帧的顺序（首次 build 时 _displayTabs 还是空，按新列表处理）
     final previous = _displayTabs.isEmpty ? tabs : _displayTabs;
+    // 当前页下标上换了分组 → 旧槽位会被原地改写，必须重建 PageView
+    // （见 [_tabViewEpoch]）。下标越界（视图被删）同理。
+    if (old.index >= 0 && old.index < previous.length) {
+      if (old.index >= tabs.length ||
+          previous[old.index].id != tabs[old.index].id) {
+        _tabViewEpoch++;
+      }
+    }
     final selectedId = old.index >= 0 && old.index < previous.length
         ? previous[old.index].id
         : '';
@@ -378,6 +396,9 @@ class _MessagePageState extends State<MessagePage>
         ),
         Expanded(
           child: TabBarView(
+            // 顺序变化（当前下标换了分组）时整体重建，避免旧槽位被改写成
+            // 别的分组页并触发一次"未看先已读"的请求（见 [_tabViewEpoch]）。
+            key: ValueKey<int>(_tabViewEpoch),
             controller: tabCtl,
             // 一级 Tab（我的消息 / 我的帖子…）**只点击切换**，不响应左右滑动；
             // 滑动留给分组内的二级子类型（帖子 / 评分 / 点评…，见 message_mypost_tab）。

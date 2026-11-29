@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' as htmlParser;
 import 'package:markdown/markdown.dart' as md;
 import 'package:mtbbs/core/utils/string_utils.dart';
 import 'package:mtbbs/core/utils/url_util.dart';

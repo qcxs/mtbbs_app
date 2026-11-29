@@ -303,7 +303,10 @@ void main() {
         '![图](https://attach.52pojie.cn/a.jpg)[/md]',
       );
       expect(html, contains('<h1>标题</h1>'));
-      expect(html, contains('<li>'));
+      // 列表展平为带前缀的普通段落（渲染器列表标记会整体左缩进）
+      expect(html, contains('<div>• 甲</div>'));
+      expect(html, contains('<div>• 乙</div>'));
+      expect(html, isNot(contains('<li>')));
       expect(html, contains('<table>'));
       expect(html, contains('data-code-index="0"'));
       expect(html, contains('data-img-index="0"'));
@@ -311,6 +314,19 @@ void main() {
       expect(converter.imageUrls, hasLength(1));
       expect(html, isNot(contains('[md]')));
       expect(html.contains('\x00'), isFalse);
+    });
+
+    test('[md] 列表展平为带前缀的段落：有序 1. / 无序 •，不用 <ol>/<li>', () {
+      final converter = BBCode2Html(
+        supportsMd: true,
+        emitCodePlaceholder: true,
+      );
+      final html = converter.convert('[md]1. 甲\n2. 乙\n\n- 丙\n[/md]');
+      expect(html, contains('<div>1. 甲</div>'));
+      expect(html, contains('<div>2. 乙</div>'));
+      expect(html, contains('<div>• 丙</div>'));
+      expect(html, isNot(contains('<ol>')));
+      expect(html, isNot(contains('<li>')));
     });
 
     test('[md] 围栏代码块末尾不多出空行', () {

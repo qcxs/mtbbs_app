@@ -58,6 +58,7 @@ extension SettingsPersistence on SettingsProvider {
     _codeBlockMaxLines = a.reading.codeBlockMaxLines;
     _ratingMaxRows = a.reading.ratingMaxRows;
     _autoDetectUrls = a.reading.autoDetectUrls;
+    _threadWideVertical = a.reading.threadWideVertical;
     _disabledBbcodeTags = a.reading.disabledBbcodeTags
         .where(bbcodeStyleTagIds.contains)
         .toSet();
@@ -155,6 +156,7 @@ extension SettingsPersistence on SettingsProvider {
       ratingMaxRows: _ratingMaxRows,
       autoDetectUrls: _autoDetectUrls,
       disabledBbcodeTags: _disabledBbcodeTags,
+      threadWideVertical: _threadWideVertical,
     ),
     editor: EditorSettings(
       threadMiniEditor: _threadMiniEditor,

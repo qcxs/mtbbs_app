@@ -95,6 +95,36 @@ void main() {
       expect(out, isNot(contains('第一项line1')));
     });
 
+    test('行内容器（font）包着块级内容：标题 / 段落 / 代码块不能被摊平', () {
+      // 52pojie thread-2139538：作者用 [font][size] 包住整篇 Markdown，Discuz
+      // 渲染出的 <font> 里夹着 <p>/<h3>/<pre>。旧实现按行内摊平 → 标题丢层级、
+      // 代码块退化成行内代码、所有段落挤成一行。
+      final out = md(
+        '<div class="parsedown-markdown"><font face="新宋体"><font size="4">'
+        '<p>前言</p>'
+        '<h3>1. 搞他</h3>'
+        '<p>先装工具：</p>'
+        '<pre><code class="language-bat">pip install x</code></pre>'
+        '</font></font>'
+        '<p>之后</p></div>',
+      );
+      expect(out, contains('### 1. 搞他'));
+      expect(out, contains('```bat\npip install x\n```'));
+      expect(out, isNot(contains('前言##')));
+      expect(out, contains('之后'));
+    });
+
+    test('一个 <pre> 内多个 <code>（作者插入 BBCode 造成）拼接不丢内容', () {
+      // 52pojie thread-2139538：作者在代码中插了 [font]，Discuz 把它拆成
+      // 多个 <code>；旧实现只取第一个，后半段代码整个丢失。
+      final out = md(
+        '<div class="parsedown-markdown"><pre>'
+        '<code>{"a":"</code><code>1"}</code>'
+        '</pre></div>',
+      );
+      expect(out, contains('{"a":"1"}'));
+    });
+
     test('表格（thead/th）', () {
       final out = md(
         '<div class="parsedown-markdown">'
@@ -119,6 +149,27 @@ void main() {
       );
       expect(out, contains('![](https://attach.example.com/a.png)'));
       expect(out, isNot(contains('1.png')));
+    });
+
+    test('表格里的图片附件（浮层含「下载附件」链接）仍转成图片', () {
+      // 52pojie thread-1485179：图片附件在 <th> 内结构完整（div 不会被 HTML
+      // 解析器移出），隐藏浮层 .aimg_tip 里的「下载附件」链接曾被误判成普通
+      // 附件，导致两张截图显示为两个「下载附件」卡片。
+      final out = md(
+        '<div class="parsedown-markdown"><table><thead><tr>'
+        '<th>👉<ignore_js_op>'
+        '<img aid="2317597" src="https://static.example.com/static/image/common/none.gif" '
+        'zoomfile="https://attach.example.com/2.png" '
+        'file="https://attach.example.com/2.png" class="zoom">'
+        '<div class="tip tip_4 aimg_tip"><div class="xs0">'
+        '<p><strong>2.png</strong> <em class="xg1">(2.68 KB, 下载次数: 8)</em></p>'
+        '<p><a href="forum.php?mod=attachment&amp;aid=MjMxNzU5N3w%3D%3D&amp;nothumb=yes">下载附件</a></p>'
+        '</div></div></ignore_js_op>👈</th>'
+        '</tr></thead></table></div>',
+      );
+      expect(out, contains('![](https://attach.example.com/2.png)'));
+      expect(out, isNot(contains('下载附件')));
+      expect(out, isNot(contains('mod=attachment')));
     });
 
     test('普通附件（zip 等）转 Markdown 链接，不输出文件类型图标', () {

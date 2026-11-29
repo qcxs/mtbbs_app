@@ -25,6 +25,14 @@ List<SettingsModel> contentSettings() => [
       onSave: (v) => s.setFontSize(v.toDouble()),
     ),
   ),
+  SwitchSetting(
+    title: '宽屏帖子页上下布局',
+    subtitle: '开启后主帖在上、评论在下；关闭为左右（主帖在左、评论在右）。'
+        '帖子页顶栏按钮的切换仅临时生效，不改此设置',
+    icon: Icons.view_agenda_outlined,
+    value: (s) => s.threadWideVertical,
+    onChanged: (ctx, s, v) => s.setThreadWideVertical(v),
+  ),
   NormalSetting(
     title: '代码块最大行数',
     icon: Icons.code,

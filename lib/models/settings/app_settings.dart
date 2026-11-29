@@ -233,12 +233,16 @@ class ReadingSettings {
   final bool autoDetectUrls;
   final Set<String> disabledBbcodeTags;
 
+  /// 宽屏帖子页默认上下布局（false = 左右：主帖在左、评论在右）
+  final bool threadWideVertical;
+
   const ReadingSettings({
     required this.fontSize,
     required this.codeBlockMaxLines,
     required this.ratingMaxRows,
     required this.autoDetectUrls,
     required this.disabledBbcodeTags,
+    required this.threadWideVertical,
   });
 
   factory ReadingSettings.defaults() => const ReadingSettings(
@@ -247,6 +251,7 @@ class ReadingSettings {
     ratingMaxRows: 10,
     autoDetectUrls: true,
     disabledBbcodeTags: {},
+    threadWideVertical: false,
   );
 
   Map<String, dynamic> toMap() => {
@@ -255,6 +260,7 @@ class ReadingSettings {
     'ratingMaxRows': ratingMaxRows,
     'autoDetectUrls': autoDetectUrls,
     'disabledBbcodeTags': disabledBbcodeTags.toList(),
+    'threadWideVertical': threadWideVertical,
   };
 
   factory ReadingSettings.fromMap(Map<String, dynamic> map) {
@@ -269,6 +275,8 @@ class ReadingSettings {
       disabledBbcodeTags: tags is List
           ? tags.map((e) => e.toString()).toSet()
           : d.disabledBbcodeTags,
+      threadWideVertical:
+          map['threadWideVertical'] as bool? ?? d.threadWideVertical,
     );
   }
 }

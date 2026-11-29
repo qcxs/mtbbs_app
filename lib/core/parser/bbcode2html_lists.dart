@@ -3,6 +3,9 @@ part of 'bbcode2html.dart';
 /// 列表闭合标签（长度用于切出块内容）
 const _kListClose = '[/list]';
 
+/// `\x00` 占位符在 HTML 解析期间的临时替身（私用区字符）
+const _kNulMask = '\uE000';
+
 /// 无序列表各层级的前缀符号（按嵌套深度轮换）。
 ///
 /// 刻意**把符号拼进文字里**而不是交给渲染器的列表标记：渲染器的标记悬挂在
@@ -183,5 +186,102 @@ extension on BBCode2Html {
   /// 用于 quote / free / hide 等块级 BBCode
   String _labelBlock(String label, String content) {
     return '<span style="color:#FF9900">$label:</span><br>$content';
+  }
+
+  /// `[md]` 块里 Markdown 生成的有序/无序列表 → 带前缀的普通 `<div>` 段落。
+  ///
+  /// 与 [_convertLists] 同一取舍：渲染器的列表标记悬挂在文字左侧（每层嵌套
+  /// 额外吃一段水平空间），Markdown 列表交给它渲染会整体左缩进；把编号直接
+  /// 拼进文字里，视觉与网页一致的 `1. xxx`。
+  ///
+  /// 只处理**最外层**列表，嵌套项由 [_markdownListBlocks] 递归展开。
+  /// 松散列表（项内是 `<p>`）会把段落标签拆平，否则块级 `<p>` 会把编号挤到
+  /// 单独一行。
+  String _flattenMarkdownLists(String html) {
+    // HTML 解析器会丢弃 NUL，而 `\x00APPDATA0\x00` / `\x00MATH0\x00` 等占位符
+    // 依赖它；解析期间先换成私用区字符，序列化后换回。
+    final masked = html.replaceAll('\x00', _kNulMask);
+    final body = htmlParser.parse(masked).body;
+    if (body == null) return html;
+    final lists = body
+        .querySelectorAll('ul,ol')
+        .where((list) {
+          var parent = list.parent;
+          while (parent != null) {
+            if (parent.localName == 'ul' || parent.localName == 'ol') {
+              return false;
+            }
+            parent = parent.parent;
+          }
+          return true;
+        })
+        .toList();
+    if (lists.isEmpty) return html;
+    for (final list in lists) {
+      final parent = list.parent;
+      if (parent == null) continue;
+      final index = parent.nodes.indexOf(list);
+      if (index < 0) continue;
+      final blocks = _markdownListBlocks(list, 1);
+      parent.nodes.removeAt(index);
+      parent.nodes.insertAll(index, blocks);
+    }
+    return body.nodes
+        .map(_serializeNode)
+        .join()
+        .replaceAll(_kNulMask, '\x00');
+  }
+
+  /// 单个列表 → 若干 `<div>`（有序项拼 `1.`，无序项按深度拼符号）
+  List<dom.Node> _markdownListBlocks(dom.Element list, int depth) {
+    final ordered = list.localName == 'ol';
+    var index = 0;
+    if (ordered) {
+      final start = int.tryParse(list.attributes['start'] ?? '');
+      if (start != null) index = start - 1;
+    }
+    final out = <dom.Node>[];
+    for (final li in list.children) {
+      if (li.localName != 'li') continue;
+      index++;
+      final div = dom.Element.tag('div');
+      div.nodes.add(dom.Text(_markdownListPrefix(ordered, index, depth)));
+      final nested = <dom.Element>[];
+      for (final child in li.nodes.toList()) {
+        if (child is dom.Element &&
+            (child.localName == 'ul' || child.localName == 'ol')) {
+          nested.add(child);
+        } else if (child is dom.Element && child.localName == 'p') {
+          div.nodes.addAll(child.nodes.toList());
+          div.nodes.add(dom.Element.tag('br'));
+        } else {
+          div.nodes.add(child);
+        }
+      }
+      // 拆平段落留下的尾随换行会让项下多出一个空行
+      while (div.nodes.isNotEmpty &&
+          div.nodes.last is dom.Element &&
+          (div.nodes.last as dom.Element).localName == 'br') {
+        div.nodes.removeLast();
+      }
+      out.add(div);
+      for (final nestedList in nested) {
+        out.addAll(_markdownListBlocks(nestedList, depth + 1));
+      }
+    }
+    return out;
+  }
+
+  String _markdownListPrefix(bool ordered, int index, int depth) {
+    if (ordered) return '${_orderedLabel('', index)}. ';
+    if (_kUnorderedMarkers.isEmpty) return '';
+    final marker = _kUnorderedMarkers[(depth - 1) % _kUnorderedMarkers.length];
+    return '$marker ';
+  }
+
+  String _serializeNode(dom.Node node) {
+    if (node is dom.Element) return node.outerHtml;
+    if (node is dom.Text) return htmlEscape(node.text);
+    return '';
   }
 }

@@ -66,6 +66,13 @@ extension SettingsContent on SettingsProvider {
     _notify();
   }
 
+  /// 宽屏帖子页默认上下布局（帖子页内的临时切换不写回此设置）
+  Future<void> setThreadWideVertical(bool value) async {
+    _threadWideVertical = value;
+    await _persistApp();
+    _notify();
+  }
+
   /// 开关「只生成内容图」
   Future<void> setShareImageContentOnly(bool value) async {
     _shareImageContentOnly = value;

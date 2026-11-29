@@ -61,6 +61,9 @@ class SettingsProvider extends ChangeNotifier {
   /// 楼层内评分区最多显示条数；0 = 不限制
   int _ratingMaxRows = 10;
 
+  /// 宽屏帖子页默认上下布局（false = 左右：主帖在左、评论在右）
+  bool _threadWideVertical = false;
+
   /// 消息未读标记样式（隐藏 / 红点 / 数字）
   NoticeBadgeMode _noticeBadgeMode = NoticeBadgeMode.number;
 
@@ -242,6 +245,9 @@ class SettingsProvider extends ChangeNotifier {
 
   /// 楼层内评分区最多显示条数；0 = 不限制
   int get ratingMaxRows => _ratingMaxRows;
+
+  /// 宽屏帖子页默认上下布局（false = 左右）；帖子页顶栏切换只临时生效
+  bool get threadWideVertical => _threadWideVertical;
 
   Set<String> get disabledBbcodeTags => Set.unmodifiable(_disabledBbcodeTags);
   bool get autoDetectUrls => _autoDetectUrls;

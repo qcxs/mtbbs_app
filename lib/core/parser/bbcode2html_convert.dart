@@ -338,6 +338,9 @@ extension BBCode2HtmlConvert on BBCode2Html {
       markdown,
       extensionSet: md.ExtensionSet.gitHubFlavored,
     );
+    // 列表展平为「带前缀的普通段落」：渲染器自带的列表标记会整体左缩进，
+    // 与网页的 `1. xxx` 不一致（见 _flattenMarkdownLists）。
+    html = _flattenMarkdownLists(html);
     html = html.replaceAllMapped(
       RegExp(r'<pre><code[^>]*>([\s\S]*?)</code></pre>'),
       (m) {
