@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mtbbs/api/forum/guide/export.dart' as guide_api;
 import 'package:mtbbs/api/forum/viewthread/detail/export.dart' as thread_api;
-import 'package:mtbbs/core/parser/bbcode_blocks.dart';
+import 'package:mtbbs/core/parser/bbcode/bbcode_blocks.dart';
 import 'package:mtbbs/services/api_service.dart';
 
 import 'api_bootstrap.dart';

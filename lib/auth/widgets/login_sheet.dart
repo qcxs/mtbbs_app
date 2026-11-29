@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/auth/pages/web_login_page.dart';
-import 'package:mtbbs/core/app/app_capabilities.dart';
+import 'package:mtbbs/core/app/runtime/app_capabilities.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 
 /// 直接打开 WebView 登录页

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:mtbbs/config/brand_colors.dart';
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/models/thread_detail.dart';
 import 'package:mtbbs/pages/share/share_image_page.dart';
 import 'package:mtbbs/providers/settings_provider.dart';

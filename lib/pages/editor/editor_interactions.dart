@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:mtbbs/config/toolbar_config.dart';
-import 'package:mtbbs/core/app/emoji_loader.dart';
+import 'package:mtbbs/core/app/assets/emoji_loader.dart';
 import 'package:mtbbs/models/managed_item.dart';
 import 'package:mtbbs/pages/editor/editor_dialogs.dart';
 import 'package:mtbbs/widgets/bbcode/bbcode_controller.dart';

@@ -43,7 +43,7 @@ lib/mcp/
     └── mcp_tools_{app,forum,saved,editor,user}.dart  各能力分组的工具（user 承载 list_user_threads / list_user_friends / list_user_follows）
 ```
 
-设置侧：`lib/pages/settings/models/mcp_settings.dart`（分组声明）、`lib/pages/settings/mcp_token_dialogs.dart`（令牌创建/详情）、`lib/pages/settings/mcp_help_sheet.dart`（使用帮助面板：三步接入 + 可复制配置片段 + 排障）。「能力开关」用通用模型 `ExpandableSwitchSetting`（`models/settings_model.dart`）——点按整行展开看该组具体工具名/描述，开关本身负责启停。快捷开关：`lib/widgets/dialog/mcp_quick_dialog.dart`（`showMcpQuickDialog()`，入口见「平台集成」）。
+设置侧：`lib/pages/settings/models/mcp_settings.dart`（分组声明）、`lib/pages/settings/mcp/mcp_token_dialogs.dart`（令牌创建/详情）、`lib/pages/settings/mcp/mcp_help_sheet.dart`（使用帮助面板：三步接入 + 可复制配置片段 + 排障）。「能力开关」用通用模型 `ExpandableSwitchSetting`（`models/settings_model.dart`）——点按整行展开看该组具体工具名/描述，开关本身负责启停。快捷开关：`lib/widgets/dialog/mcp_quick_dialog.dart`（`showMcpQuickDialog()`，入口见「平台集成」）。
 
 ## 安全模型（四层，缺一层都不够）
 
@@ -76,11 +76,11 @@ lib/mcp/
 >
 > 面向用户侧的完整工具清单就在「能力开关」里：点按任一分组行可展开，看到该组的每个工具名与描述——用于回答"这个开关到底管什么"以及"为什么我的调用被拒绝了"。
 >
-> 所有工具都额外支持一个**通用入参 `browse_mode`**（`mobile` / `desktop`）：本次调用临时换用「浏览模式」（UA 换模板），省略 = 跟随 App 当前站点设置。用途：某套模板解析异常时换 UA 复测。实现见 `core/app/browse_mode.dart`、docs/03；**仅本次调用有效**（Zone 级，并发调用不串味）。
+> 所有工具都额外支持一个**通用入参 `browse_mode`**（`mobile` / `desktop`）：本次调用临时换用「浏览模式」（UA 换模板），省略 = 跟随 App 当前站点设置。用途：某套模板解析异常时换 UA 复测。实现见 `core/app/site/browse_mode.dart`、docs/03；**仅本次调用有效**（Zone 级，并发调用不串味）。
 >
 > **跨站点 / 换账号视角（`site` / `account`）**：`site` 属公开信息，**默认开启**；`account` 会以其它账号的登录态读取，**默认关闭**，需用户手动开启。关闭时对应入参不出现在 schema 里，硬传会被明确拒绝。
 >
-> **`mobile` 是白名单**（只有少数接口支持移动端，且必定有 PC 保底）：仅 `list_forum_threads` / `list_guide_threads` / `search_forum_threads` / `list_user_threads` / `get_user_profile` 支持；其余工具为 PC-only，传 `mobile` 会返回明确错误（提示改用 `desktop` 或省略），避免"移动模板解析出错数据"被 AI 当成正常结果。白名单由各工具声明 `McpToolDefinition.mobileSupported`（默认 false）、`test/browse_mode_test.dart` 锁定。
+> **`mobile` 是白名单**（只有少数接口支持移动端，且必定有 PC 保底）：仅 `list_forum_threads` / `list_guide_threads` / `search_forum_threads` / `list_user_threads` / `get_user_profile` 支持；其余工具为 PC-only，传 `mobile` 会返回明确错误（提示改用 `desktop` 或省略），避免"移动模板解析出错数据"被 AI 当成正常结果。白名单由各工具声明 `McpToolDefinition.mobileSupported`（默认 false）、`test/app/browse_mode_test.dart` 锁定。
 
 ### 跨站点与身份权限
 
@@ -101,7 +101,7 @@ lib/mcp/
   `ApiService().dio` / `SiteStore.instance.host` / 当前 uid，因此读帖缓存、`get_app_info`、`list_forums`
   都会自然跟随目标站点与目标账号。
 - **请求元信息跟随目标站点**：`RequestSiteOverride` 让 `resolveRequestUserAgent()` / `resolveRequestCharset()`
-  在跨站时返回目标站点的 UA 与编码（如 GBK 站点搜索关键词仍能正确编码），见 `core/app/browse_mode.dart`。
+  在跨站时返回目标站点的 UA 与编码（如 GBK 站点搜索关键词仍能正确编码），见 `core/app/site/browse_mode.dart`。
 - **当前站点换账号不新开罐**：若 `account` 等于当前登录账号，直接沿用全局 Dio；否则用
   `ApiService().scopedDio(...)` 打开该账号独立 Cookie 罐。当前站点的**游客**罐与全局罐目录相同，
   `SessionRegistry.refreshHost` 因此不为当前站点建作用域会话（见 docs/27）。
@@ -156,7 +156,7 @@ lib/mcp/
 2. **能力分 7 组而不是一个总开关** —— 公开数据、账号数据、本地记录、草稿、本地计算与页面导航的敏感度差别很大，默认值也不同（账号类默认关；编解码与导航只涉及本地能力，默认开）。
 3. **白名单优先于黑名单** —— 帖子/楼层字段是显式挑出来的，黑名单只作第二道网；这样底层 model 新增字段时不会意外泄露。
 4. **30 秒硬超时 + 异常翻译** —— 单次调用超时即中止（不让 AI 侧挂死拖住 App）；Discuz 对不存在的帖子直接返回 404，Dio 会抛异常，这里统一翻译成"目标不存在：帖子/用户可能已被删除，或 ID 有误（HTTP 404）"这类可读文案。
-5. **正文默认返回精简 BBCode，省 AI 上下文** —— 帖子正文里大量标签只是样式（`[b]`/`[color]`/`[size]`/`[font]`…），对 AI 理解没有增量却会吃掉可观 token。所以 `get_thread_detail` 默认剔除样式标签、只留有语义的内容；需要逐字原文（还原样式、核对引用格式）时传 `full_bbcode: true`。剔除清单是 `bbcodeStyleTagIds`（`core/parser/bbcode2html.dart`），**与「设置 → 禁用样式标签」共用同一份定义**，且刻意不含 `strikethrough` —— 删除线带语义（内容被否定/作废），不属于可随意丢弃的纯样式。
+5. **正文默认返回精简 BBCode，省 AI 上下文** —— 帖子正文里大量标签只是样式（`[b]`/`[color]`/`[size]`/`[font]`…），对 AI 理解没有增量却会吃掉可观 token。所以 `get_thread_detail` 默认剔除样式标签、只留有语义的内容；需要逐字原文（还原样式、核对引用格式）时传 `full_bbcode: true`。剔除清单是 `bbcodeStyleTagIds`（`core/parser/bbcode2html/bbcode2html.dart`），**与「设置 → 禁用样式标签」共用同一份定义**，且刻意不含 `strikethrough` —— 删除线带语义（内容被否定/作废），不属于可随意丢弃的纯样式。
 
    **超长楼层分片**：单层正文超过 `max_bbcode_chars`（默认 6000，上限 50000）时不再"一截了之"——该层返回 `bbcodeTotalChars` + `bbcodeNextOffset`，AI 用 `bbcode_offset` 续读同一层；顶层 `note` 也会写明续读方法。两条硬约束：① 偏移量作用于**输出后的文本**（精简版与 `full_bbcode=true` 长度不同），续读必须沿用相同的 `full_bbcode`，故响应回显 `bbcodeMode` 供对齐；② 分片按"层"生效，不要用一次调用铺开全部楼层。这是"AI 上下文有限"与"帖子可能极长"的正解：按需分段，而不是一次塞满或直接丢弃。
 6. **会发请求的工具统一走全局错峰队列** —— AI 可能一口气并发调用多个工具，短时间打出一串请求容易被站点风控当成刷量。`McpToolDefinition` 上有个 `network` 标志（**默认 true**），为 true 时调用前先过 `enqueueStagger()`——即 App 内列表/头像/表情在用的那套错峰队列（间隔即「设置 → 通用错峰间隔」），逐个放行；纯本地工具（`get_app_info`、`list_sites`、`list_forums`、编辑器草稿、浏览记录、`codec_text`、`open_app_page`）显式标 `network: false`，不排队、不额外等待。默认取值刻意取 true：新增工具时漏标只是多等一个间隔，反之则可能让请求完全不受限。排队等待**不计入** 30 秒执行超时。**降低请求量还有一招**：`get_thread_detail` 默认 `source=auto`，命中未过期缓存时完全不发 HTTP。
@@ -190,7 +190,7 @@ lib/mcp/
 ## 验证方式
 
 ```bash
-flutter test test/mcp_server_test.dart        # 24 例：鉴权/只读不变量/能力开关/脱敏/正文分片
+flutter test test/mcp/mcp_server_test.dart        # 24 例：鉴权/只读不变量/能力开关/脱敏/正文分片
 flutter analyze lib test
 curl -i -X POST http://127.0.0.1:8765/mcp -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'   # 无令牌应 403

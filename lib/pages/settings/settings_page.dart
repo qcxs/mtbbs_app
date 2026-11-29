@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mtbbs/config/build_config.dart';
-import 'package:mtbbs/core/utils/screen_size_ext.dart';
-import 'package:mtbbs/pages/settings/about_page.dart';
+import 'package:mtbbs/core/utils/ui/screen_size_ext.dart';
+import 'package:mtbbs/pages/settings/about/about_page.dart';
 import 'package:mtbbs/pages/settings/models/about_settings.dart';
 import 'package:mtbbs/pages/settings/models/settings_groups.dart';
 import 'package:mtbbs/pages/settings/models/settings_model.dart';

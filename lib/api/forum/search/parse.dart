@@ -1,6 +1,6 @@
 import 'package:mtbbs/api/helpers.dart';
 import 'package:mtbbs/core/parser/thread_parser.dart';
-import 'package:mtbbs/core/app/page_helper.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
 
 /// 站内搜索结果响应解析
 ///

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:highlight/languages/all.dart' show allLanguages;
-import 'package:mtbbs/core/utils/database_helper.dart';
+import 'package:mtbbs/core/utils/db/database_helper.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 
 /// 语言选择器「自动检测」的哨兵值（不是真实语法 key）

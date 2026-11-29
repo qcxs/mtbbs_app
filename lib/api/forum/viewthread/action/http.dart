@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:mtbbs/core/utils/url_util.dart';
+import 'package:mtbbs/core/utils/url/url_util.dart';
 
 /// 获取评分弹窗 HTML
 Future<Response<String>> getRateDialog(Dio dio, String rateUrl) {

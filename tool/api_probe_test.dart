@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mtbbs/core/app/app_paths.dart';
-import 'package:mtbbs/core/app/browse_mode.dart';
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/runtime/app_paths.dart';
+import 'package:mtbbs/core/app/site/browse_mode.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/services/api_service.dart';
 import 'api_bootstrap.dart';

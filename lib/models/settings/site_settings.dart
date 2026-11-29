@@ -1,5 +1,5 @@
 import 'package:mtbbs/config/site_config.dart';
-import 'package:mtbbs/core/app/default_config.dart';
+import 'package:mtbbs/core/app/runtime/default_config.dart';
 import 'package:mtbbs/models/managed_item.dart';
 
 /// 站点设置（与账号无关，按 host 隔离）

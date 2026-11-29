@@ -1,7 +1,7 @@
 import 'package:html/dom.dart' as dom;
 import 'package:mtbbs/api/helpers.dart';
-import 'package:mtbbs/core/app/page_helper.dart';
-import 'package:mtbbs/core/utils/uid_util.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
+import 'package:mtbbs/core/utils/format/uid_util.dart';
 
 /// 关注/粉丝列表响应解析
 ///

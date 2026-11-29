@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
-import 'package:mtbbs/core/app/event_bus.dart';
-import 'package:mtbbs/core/app/page_helper.dart';
+import 'package:mtbbs/core/app/runtime/event_bus.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
 import 'package:mtbbs/core/parser/thread_parser.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 

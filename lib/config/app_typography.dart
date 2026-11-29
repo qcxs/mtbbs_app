@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mtbbs/core/utils/app_fonts.dart';
+import 'package:mtbbs/core/utils/ui/app_fonts.dart';
 
 /// 排版能力的主题扩展（目前是等宽字体）
 ///

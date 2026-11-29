@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mtbbs/core/app/app_paths.dart';
+import 'package:mtbbs/core/app/runtime/app_paths.dart';
 import 'package:mtbbs/core/utils/logger.dart';
-import 'package:mtbbs/core/utils/thread_cache_database.dart';
-import 'package:mtbbs/core/utils/thread_cache_policy.dart';
+import 'package:mtbbs/core/utils/db/thread_cache_database.dart';
+import 'package:mtbbs/core/utils/db/thread_cache_policy.dart';
 import 'package:mtbbs/models/thread_snapshot.dart';
 import 'package:mtbbs/services/thread_cache_service.dart';
 import 'package:path/path.dart' as p;

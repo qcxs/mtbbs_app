@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
-import 'package:mtbbs/core/app/app_capabilities.dart';
-import 'package:mtbbs/core/app/app_paths.dart';
+import 'package:mtbbs/core/app/runtime/app_capabilities.dart';
+import 'package:mtbbs/core/app/runtime/app_paths.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 
 /// 保存生成的分享图的结果。

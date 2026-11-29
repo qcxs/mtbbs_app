@@ -12,8 +12,8 @@
 library;
 
 import 'package:html/dom.dart' as dom;
-import 'package:mtbbs/core/app/page_helper.dart';
-import 'package:mtbbs/core/utils/uid_util.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
+import 'package:mtbbs/core/utils/format/uid_util.dart';
 
 /// 从 `dl[id^="notice_"]` 的头像格子里取对方 uid。
 ///

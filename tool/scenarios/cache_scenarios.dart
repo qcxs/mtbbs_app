@@ -5,7 +5,7 @@
 /// 2. 给 AI 一个不受站点风控 / 验证码影响的快速夹具。
 library;
 
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/models/thread_snapshot.dart';
 import 'package:mtbbs/services/thread_cache_service.dart';
 import 'scenario_types.dart';

@@ -1,5 +1,5 @@
 import 'package:flutter/rendering.dart';
-import 'package:mtbbs/core/parser/bbcode_source_lines.dart';
+import 'package:mtbbs/core/parser/bbcode/bbcode_source_lines.dart';
 
 /// 编辑区「源码行 → y」测量：直接向 `RenderEditable` 要光标矩形。
 ///

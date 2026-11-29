@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/config/notice_config.dart';
 import 'package:mtbbs/config/toolbar_config.dart';
-import 'package:mtbbs/core/app/avatar_url.dart';
-import 'package:mtbbs/core/app/default_config.dart';
+import 'package:mtbbs/core/app/assets/avatar_url.dart';
+import 'package:mtbbs/core/app/runtime/default_config.dart';
 import 'package:mtbbs/core/utils/shortcut_helper.dart';
 import 'package:mtbbs/models/managed_item.dart';
 import 'package:mtbbs/models/settings/settings_defaults.dart';

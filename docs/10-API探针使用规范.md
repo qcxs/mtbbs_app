@@ -150,7 +150,7 @@ flutter test tool/api_probe_test.dart --dart-define=cmd=cache.list
 - `cookie=acw_sc__v2=<值>` 手动注入**已不需要**：该值只与服务端**本轮**下发的 `arg1` 配对，
   跨轮次 / 跨客户端复制过来的必然失效（见下方踩坑表）。
 - 探针跑的是 App 完整链路，`ApiService` 内还有一层**内嵌 JS 引擎自解**
-  （`lib/core/app/js_challenge_solver.dart`）。引擎可用时挑战先被它解掉，`acwSolved` 会是 0
+  （`lib/core/app/guard/js_challenge_solver.dart`）。引擎可用时挑战先被它解掉，`acwSolved` 会是 0
   （探针的纯 Dart 兜底未被动用），属正常；引擎不可用时日志打 `acw 自解失败` 再走纯 Dart。
 
 ## 6. 踩坑记录（历史教训，勿重蹈）
@@ -201,4 +201,4 @@ debug.http 拿原始响应（含登录态 Cookie） → 对照 Chrome MCP 渲染
 | `tool/api_bootstrap.dart` | 初始化序列（真实网络 + Windows 证书 + 站点 + Cookie 切换 + 临时 cookie/header 注入 + 拦截页探测与自解） |
 | `tool/acw_challenge.dart` | 人机验证（阿里云 ESA `acw_sc__v2`）自解算法：`extractAcwArg1` / `acwScV2` |
 | `lib/api/**/export.dart` | 被测 API 层（http 请求 + parse 解析） |
-| `lib/core/app/app_paths.dart` | Cookie 目录定位（Windows 分支） |
+| `lib/core/app/runtime/app_paths.dart` | Cookie 目录定位（Windows 分支） |

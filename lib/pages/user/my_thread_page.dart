@@ -12,8 +12,8 @@ import 'package:mtbbs/providers/history_provider.dart';
 import 'package:mtbbs/providers/read_later_provider.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/models/browse_record.dart';
-import 'package:mtbbs/core/app/emoji_loader.dart';
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/assets/emoji_loader.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 
 /// 我的帖子/回复页面
 class MyThreadPage extends StatefulWidget {

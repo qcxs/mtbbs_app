@@ -2,7 +2,7 @@
 library;
 
 import 'package:dio/dio.dart';
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/services/api_service.dart';
 import 'scenario_types.dart';
 

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/config/notice_config.dart';
-import 'package:mtbbs/pages/settings/bbcode_dialog.dart';
+import 'package:mtbbs/pages/settings/editor/bbcode_dialog.dart';
 import 'package:mtbbs/pages/settings/models/settings_model.dart';
 import 'package:mtbbs/pages/settings/widgets/dialogs.dart';
 // 直接导入：扩展方法（noticeBadgeMode 等 accessor/setter）只在**直接**导入的库里可见

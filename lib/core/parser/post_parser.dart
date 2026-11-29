@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:html/dom.dart' as dom;
-import 'package:mtbbs/core/parser/html2bbcode.dart';
-import 'package:mtbbs/core/app/page_helper.dart';
-import 'package:mtbbs/core/utils/uid_util.dart';
-import 'package:mtbbs/core/utils/url_util.dart';
+import 'package:mtbbs/core/parser/convert/html2bbcode.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
+import 'package:mtbbs/core/utils/format/uid_util.dart';
+import 'package:mtbbs/core/utils/url/url_util.dart';
 
 /// 从 table#pidXX.plhin（PC 模板）提取单帖完整数据
 ///

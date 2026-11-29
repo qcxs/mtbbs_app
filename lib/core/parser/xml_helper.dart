@@ -1,7 +1,7 @@
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as htmlParser;
-import 'package:mtbbs/core/app/page_helper.dart';
-import 'package:mtbbs/core/utils/string_utils.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
+import 'package:mtbbs/core/utils/format/string_utils.dart';
 
 /// Discuz inajax 响应解析结果
 class InajaxResult {

@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:mtbbs/config/site_config.dart';
-import 'package:mtbbs/core/app/browse_mode.dart';
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/site/browse_mode.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/settings/settings_repository.dart';
 
 /// 用户空间主页 HTTP 请求 — 基于 Dio

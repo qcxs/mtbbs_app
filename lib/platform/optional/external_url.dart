@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:mtbbs/core/app/app_capabilities.dart';
+import 'package:mtbbs/core/app/runtime/app_capabilities.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:url_launcher/url_launcher.dart';
 

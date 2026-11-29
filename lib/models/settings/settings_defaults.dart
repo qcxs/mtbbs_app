@@ -1,5 +1,5 @@
 import 'package:mtbbs/config/notice_config.dart';
-import 'package:mtbbs/core/app/default_config.dart';
+import 'package:mtbbs/core/app/runtime/default_config.dart';
 import 'package:mtbbs/models/managed_item.dart';
 
 /// 导读 Tab 默认 id（顺序即默认顺序）

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mtbbs/config/app_typography.dart';
 import 'package:mtbbs/core/utils/clipboard_helper.dart';
-import 'package:mtbbs/core/utils/codec_utils.dart';
-import 'package:mtbbs/core/utils/url_router.dart';
+import 'package:mtbbs/core/utils/format/codec_utils.dart';
+import 'package:mtbbs/core/utils/url/url_router.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 
 /// 编解码工具页：Base64 / URL / 十六进制 / MD5 / SHA-1 / SHA-256。

@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:mtbbs/core/app/browse_mode.dart';
-import 'package:mtbbs/core/utils/url_util.dart';
+import 'package:mtbbs/core/app/site/browse_mode.dart';
+import 'package:mtbbs/core/utils/url/url_util.dart';
 
 /// 站内搜索 HTTP 请求（`search.php?mod=forum`）— 基于 Dio
 ///

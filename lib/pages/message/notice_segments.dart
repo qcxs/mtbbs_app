@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mtbbs/core/utils/url_router.dart';
-import 'package:mtbbs/core/utils/url_util.dart';
+import 'package:mtbbs/core/utils/url/url_router.dart';
+import 'package:mtbbs/core/utils/url/url_util.dart';
 
 /// 渲染提醒 / 我的帖子的结构化段落（文本、用户、主题链接、换行、留言引用）。
 ///

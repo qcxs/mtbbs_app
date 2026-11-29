@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:mtbbs/api/helpers.dart';
-import 'package:mtbbs/core/app/browse_mode.dart';
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/site/browse_mode.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/api/forum/search/http.dart' as http;
 import 'package:mtbbs/api/forum/search/parse.dart' as parse;
 

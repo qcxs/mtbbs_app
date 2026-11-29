@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:mtbbs/core/app/browse_mode.dart';
+import 'package:mtbbs/core/app/site/browse_mode.dart';
 
 /// 我的帖子列表 HTTP 请求（UA 使用站点配置，默认移动端）
 Future<Response<String>> getMyThreads(

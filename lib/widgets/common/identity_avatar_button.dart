@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
-import 'package:mtbbs/core/app/site_store.dart';
-import 'package:mtbbs/pages/settings/user_management_dialog.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
+import 'package:mtbbs/pages/settings/site/user_management_dialog.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 
 /// 当前身份头像按钮 —— 编辑器 / 迷你编辑器旁边的小头像。

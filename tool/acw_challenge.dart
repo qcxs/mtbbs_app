@@ -4,4 +4,4 @@
 /// 避免两套实现漂移。这里只做 re-export，探针的 import 与调用方式保持不变。
 library;
 
-export 'package:mtbbs/core/app/acw_pure_dart.dart';
+export 'package:mtbbs/core/app/guard/acw_pure_dart.dart';

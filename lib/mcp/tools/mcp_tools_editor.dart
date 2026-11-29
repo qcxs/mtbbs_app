@@ -1,5 +1,5 @@
 import 'package:mcp_dart/mcp_dart.dart';
-import 'package:mtbbs/core/utils/database_helper.dart';
+import 'package:mtbbs/core/utils/db/database_helper.dart';
 import 'package:mtbbs/mcp/mcp_sanitizer.dart';
 import 'package:mtbbs/mcp/mcp_types.dart';
 import 'package:mtbbs/mcp/tools/mcp_payloads.dart';

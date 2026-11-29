@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mtbbs/config/brand_colors.dart';
 import 'package:mtbbs/models/thread_item.dart';
 import 'package:mtbbs/models/thread_detail.dart';
-import 'package:mtbbs/core/app/site_scope.dart';
+import 'package:mtbbs/core/app/site/site_scope.dart';
 import 'package:mtbbs/core/utils/cache_utils.dart';
 import 'package:mtbbs/widgets/common/highlighted_text.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:mtbbs/core/parser/page_fetcher.dart';
-import 'package:mtbbs/core/utils/string_utils.dart';
+import 'package:mtbbs/core/utils/format/string_utils.dart';
 
 // ==================== 编辑器类型 ====================
 

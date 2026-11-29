@@ -51,8 +51,8 @@
 library;
 
 import 'package:mtbbs/api/helpers.dart';
-import 'package:mtbbs/core/app/page_helper.dart';
-import 'package:mtbbs/core/utils/url_util.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
+import 'package:mtbbs/core/utils/url/url_util.dart';
 
 /// 从 `group-{id}-{page}.html` 形式的链接中提取圈子 ID
 String _groupIdFromHref(String href) {

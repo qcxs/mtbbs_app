@@ -3,7 +3,7 @@ import 'package:mtbbs/api/home/credit/export.dart' as credit;
 import 'package:mtbbs/api/home/favorite/export.dart' as favorite;
 import 'package:mtbbs/api/home/mypost/export.dart' as mypost;
 import 'package:mtbbs/api/home/notice/export.dart' as notice;
-import 'package:mtbbs/core/utils/database_helper.dart';
+import 'package:mtbbs/core/utils/db/database_helper.dart';
 import 'package:mtbbs/mcp/mcp_scope.dart';
 import 'package:mtbbs/mcp/mcp_types.dart';
 import 'package:mtbbs/mcp/tools/mcp_payloads.dart';

@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:mtbbs/core/app/browse_mode.dart';
+import 'package:mtbbs/core/app/site/browse_mode.dart';
 
 /// 导读 HTTP 请求 — 基于 Dio
 ///

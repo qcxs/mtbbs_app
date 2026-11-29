@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:mtbbs/core/app/tab_retap.dart';
+import 'package:mtbbs/core/app/nav/tab_retap.dart';
 import 'package:provider/provider.dart';
 import 'package:mtbbs/config/notice_config.dart';
-import 'package:mtbbs/core/app/notice_badge.dart';
-import 'package:mtbbs/core/app/notice_nav_store.dart';
+import 'package:mtbbs/core/app/notice/notice_badge.dart';
+import 'package:mtbbs/core/app/notice/notice_nav_store.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/models/settings/settings_defaults.dart';

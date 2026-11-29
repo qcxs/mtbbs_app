@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:mtbbs/api/group/groupindex/export.dart' as group_api;
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/utils/cache_utils.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/services/api_service.dart';

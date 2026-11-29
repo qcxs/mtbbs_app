@@ -1,6 +1,6 @@
 import 'package:html/dom.dart' as dom;
 import 'package:mtbbs/api/helpers.dart';
-import 'package:mtbbs/core/app/page_helper.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/core/parser/post_parser.dart';
 

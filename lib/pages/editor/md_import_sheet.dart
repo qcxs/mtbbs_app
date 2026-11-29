@@ -7,7 +7,7 @@ import 'package:mtbbs/platform/optional/file_pick.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:mtbbs/core/parser/md2bbcode.dart';
+import 'package:mtbbs/core/parser/convert/md2bbcode.dart';
 import 'package:mtbbs/widgets/bbcode/post_html_widget.dart';
 import 'package:mtbbs/widgets/common/app_sheet.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';

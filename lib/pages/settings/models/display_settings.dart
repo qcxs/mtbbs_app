@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/config/nav_config.dart';
-import 'package:mtbbs/core/app/avatar_url.dart';
-import 'package:mtbbs/pages/settings/default_tab_dialog.dart';
-import 'package:mtbbs/pages/settings/home_sections_sheet.dart';
+import 'package:mtbbs/core/app/assets/avatar_url.dart';
+import 'package:mtbbs/pages/settings/site/default_tab_dialog.dart';
+import 'package:mtbbs/pages/settings/site/home_sections_sheet.dart';
 import 'package:mtbbs/pages/settings/models/settings_model.dart';
 import 'package:mtbbs/pages/settings/widgets/dialogs.dart';
 import 'package:mtbbs/providers/settings_provider.dart';

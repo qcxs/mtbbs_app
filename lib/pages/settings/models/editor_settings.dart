@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mtbbs/pages/settings/models/settings_model.dart';
-import 'package:mtbbs/pages/settings/shortcut_sheet.dart';
+import 'package:mtbbs/pages/settings/editor/shortcut_sheet.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
 
 /// 编辑与快捷键组设置项

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:mtbbs/api/forum/seccode/export.dart' as seccode_api;
 import 'package:mtbbs/api/forum/secqaa/export.dart' as secqaa_api;
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/parser/page_fetcher.dart';
 import 'package:mtbbs/core/parser/xml_helper.dart';
 import 'package:mtbbs/core/utils/logger.dart';

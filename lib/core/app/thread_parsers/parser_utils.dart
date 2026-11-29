@@ -1,7 +1,7 @@
 import 'package:html/dom.dart' as dom;
-import 'package:mtbbs/core/app/page_helper.dart';
-import 'package:mtbbs/core/utils/uid_util.dart';
-import 'package:mtbbs/core/utils/url_util.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
+import 'package:mtbbs/core/utils/format/uid_util.dart';
+import 'package:mtbbs/core/utils/url/url_util.dart';
 
 /// 帖子列表解析器共享工具
 ///

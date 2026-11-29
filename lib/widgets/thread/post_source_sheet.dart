@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/config/app_typography.dart';
-import 'package:mtbbs/core/parser/plain_bbcode.dart';
+import 'package:mtbbs/core/parser/bbcode/plain_bbcode.dart';
 import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/widgets/common/app_sheet.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';

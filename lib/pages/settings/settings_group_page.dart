@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:mtbbs/core/app/site_cdn.dart';
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/site/site_cdn.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/mcp/mcp.dart';
 import 'package:mtbbs/pages/settings/models/settings_model.dart';
 import 'package:mtbbs/providers/settings_provider.dart';

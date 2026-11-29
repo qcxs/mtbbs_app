@@ -1,5 +1,5 @@
 import 'package:mcp_dart/mcp_dart.dart';
-import 'package:mtbbs/core/utils/codec_utils.dart';
+import 'package:mtbbs/core/utils/format/codec_utils.dart';
 import 'package:mtbbs/mcp/mcp_types.dart';
 import 'package:mtbbs/mcp/tools/mcp_tool_definition.dart';
 

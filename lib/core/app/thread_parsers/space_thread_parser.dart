@@ -1,7 +1,7 @@
 import 'package:html/dom.dart' as dom;
 import 'package:mtbbs/models/thread_item.dart';
-import 'package:mtbbs/core/utils/url_util.dart';
-import 'package:mtbbs/core/app/page_helper.dart';
+import 'package:mtbbs/core/utils/url/url_util.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
 import 'package:mtbbs/core/app/thread_parsers/parser_utils.dart';
 import 'package:mtbbs/core/app/thread_parsers/thread_list_parser.dart';
 

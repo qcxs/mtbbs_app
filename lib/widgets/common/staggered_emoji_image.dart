@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:mtbbs/core/utils/cache_utils.dart';
-import 'package:mtbbs/core/app/stagger_queue.dart';
+import 'package:mtbbs/core/app/runtime/stagger_queue.dart';
 
 /// 错峰加载的表情图片组件
 ///

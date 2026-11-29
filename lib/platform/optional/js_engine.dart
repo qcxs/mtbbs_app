@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_qjs_next/flutter_qjs.dart';
-import 'package:mtbbs/core/app/app_capabilities.dart';
+import 'package:mtbbs/core/app/runtime/app_capabilities.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 
 /// 一次 JS 执行的结果（只暴露 ACW 自解需要的两个字段）。

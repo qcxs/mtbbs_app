@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:mtbbs/core/parser/xml_helper.dart';
-import 'package:mtbbs/core/app/page_helper.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
 import 'package:mtbbs/api/helpers.dart';
 import 'package:mtbbs/api/forum/viewthread/action/http.dart' as http;
 import 'package:mtbbs/api/forum/viewthread/action/parse.dart' as parse;

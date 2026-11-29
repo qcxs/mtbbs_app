@@ -7,8 +7,8 @@ import 'package:mtbbs/mcp/mcp.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
-import 'package:mtbbs/pages/settings/site_management.dart';
-import 'package:mtbbs/pages/settings/user_management_dialog.dart';
+import 'package:mtbbs/pages/settings/site/site_management.dart';
+import 'package:mtbbs/pages/settings/site/user_management_dialog.dart';
 import 'package:mtbbs/pages/settings/widgets/dialogs.dart';
 
 /// 我的页面

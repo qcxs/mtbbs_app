@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as htmlParser;
 import 'package:mtbbs/core/utils/logger.dart';
-import 'package:mtbbs/core/app/page_helper.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
 
 /// 从编辑页/发帖页/回复页提取的会话数据
 class PageFormData {

@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:mtbbs/core/app/event_bus.dart';
-import 'package:mtbbs/core/app/site_store.dart';
-import 'package:mtbbs/core/utils/database_helper.dart';
+import 'package:mtbbs/core/app/runtime/event_bus.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
+import 'package:mtbbs/core/utils/db/database_helper.dart';
 import 'package:mtbbs/models/browse_record.dart';
 
 /// 浏览记录管理

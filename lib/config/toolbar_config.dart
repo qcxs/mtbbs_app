@@ -11,7 +11,7 @@
 library;
 
 import 'package:mtbbs/models/managed_item.dart';
-import 'package:mtbbs/core/app/default_config.dart';
+import 'package:mtbbs/core/app/runtime/default_config.dart';
 
 /// 模板占位符：应用模板时替换为选中文本；无选中则替换为空串。
 const String kSelectTextToken = r'${selectText}';

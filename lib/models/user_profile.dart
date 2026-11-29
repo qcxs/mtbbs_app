@@ -1,7 +1,7 @@
 /// 用户个人资料强类型模型
 ///
 /// 对应 home.php?mod=space&uid={uid}&do=profile 返回的个人资料。
-import 'package:mtbbs/core/utils/string_utils.dart';
+import 'package:mtbbs/core/utils/format/string_utils.dart';
 
 class UserProfile {
   // === 基本信息 ===

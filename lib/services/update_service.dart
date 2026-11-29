@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http/http.dart' as http;
 import 'package:mtbbs/config/build_config.dart';
 import 'package:mtbbs/config/update_config.dart';
-import 'package:mtbbs/core/app/app_capabilities.dart';
+import 'package:mtbbs/core/app/runtime/app_capabilities.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 
 /// 单个发布产物（安装包）

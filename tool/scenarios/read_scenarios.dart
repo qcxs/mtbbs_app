@@ -27,8 +27,8 @@ import 'package:mtbbs/api/home/notice/export.dart' as notice_api;
 import 'package:mtbbs/api/home/notice_unread/export.dart' as unread_api;
 import 'package:mtbbs/api/misc/userstatus/export.dart' as userstatus_api;
 import 'package:mtbbs/api/site/cdn/export.dart' as cdn_api;
-import 'package:mtbbs/core/app/app_paths.dart';
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/runtime/app_paths.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/services/api_service.dart';
 import 'scenario_types.dart';
 

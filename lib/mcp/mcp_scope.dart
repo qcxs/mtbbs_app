@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:mtbbs/config/site_config.dart';
-import 'package:mtbbs/core/app/browse_mode.dart';
-import 'package:mtbbs/core/app/session_registry.dart';
-import 'package:mtbbs/core/app/site_session.dart';
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/app/site/browse_mode.dart';
+import 'package:mtbbs/core/app/site/session_registry.dart';
+import 'package:mtbbs/core/app/site/site_session.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/mcp/mcp_types.dart';
 import 'package:mtbbs/mcp/tools/mcp_tool_definition.dart';
 import 'package:mtbbs/services/api_service.dart';

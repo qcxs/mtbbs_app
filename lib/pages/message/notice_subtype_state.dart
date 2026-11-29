@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/config/notice_config.dart';
-import 'package:mtbbs/core/app/notice_badge.dart';
-import 'package:mtbbs/core/app/notice_nav_store.dart';
+import 'package:mtbbs/core/app/notice/notice_badge.dart';
+import 'package:mtbbs/core/app/notice/notice_nav_store.dart';
 import 'package:mtbbs/pages/message/paged_list_state.dart';
 import 'package:mtbbs/widgets/layout/state_views.dart';
 import 'package:provider/provider.dart';

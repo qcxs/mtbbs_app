@@ -95,4 +95,4 @@ Discuz（MT 论坛克米模板）的 Flutter 客户端。Discuz 无官方 API：
 
 - 静态检查：`flutter analyze lib`
 - 真实请求：`flutter test tool/api_probe_test.dart --dart-define=cmd=help` 查看全部探针命令（docs/10）
-- 渲染单测：`test/`（BBCode 渲染链路的三层 dump 方法，见 docs/07 #15、#17、#18）
+- 渲染单测：`flutter test`（`test/` 按 `lib/` 分域镜像：`api/ app/ parser/ render/ editor/ widgets/ services/ mcp/ models/ utils/ diagnostics/`，分层约定见 docs/02）；BBCode 渲染链路的三层 dump 方法见 docs/07 #15、#17、#18

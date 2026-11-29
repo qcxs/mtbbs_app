@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:mtbbs/core/app/desktop_window.dart';
+import 'package:mtbbs/core/app/runtime/desktop_window.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/mcp/mcp.dart';
 import 'package:mtbbs/widgets/dialog/mcp_quick_dialog.dart';

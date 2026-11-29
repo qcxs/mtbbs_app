@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mtbbs/core/utils/url_router.dart';
+import 'package:mtbbs/core/utils/url/url_router.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 
 /// RSS 条目卡片

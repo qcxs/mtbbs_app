@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mtbbs/core/app/site_store.dart';
-import 'package:mtbbs/core/parser/bbcode_anchors.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
+import 'package:mtbbs/core/parser/bbcode/bbcode_anchors.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/widgets/bbcode/post_html_widget.dart';
 import 'package:provider/provider.dart';

@@ -1,10 +1,10 @@
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:mtbbs/api/helpers.dart';
-import 'package:mtbbs/core/app/page_helper.dart';
-import 'package:mtbbs/core/parser/html2bbcode.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
+import 'package:mtbbs/core/parser/convert/html2bbcode.dart';
 import 'package:mtbbs/core/utils/logger.dart';
-import 'package:mtbbs/core/utils/uid_util.dart';
+import 'package:mtbbs/core/utils/format/uid_util.dart';
 
 /// 私人消息列表 HTML 解析
 ///

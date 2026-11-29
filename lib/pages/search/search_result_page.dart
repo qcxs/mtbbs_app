@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mtbbs/api/forum/search/export.dart' as search_api;
 import 'package:mtbbs/controllers/thread_list_controller.dart';
-import 'package:mtbbs/core/app/site_session.dart';
-import 'package:mtbbs/core/app/site_scope.dart';
+import 'package:mtbbs/core/app/site/site_session.dart';
+import 'package:mtbbs/core/app/site/site_scope.dart';
 import 'package:mtbbs/widgets/common/page_actions.dart';
 import 'package:mtbbs/widgets/thread/thread_grid.dart';
 

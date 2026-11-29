@@ -2,7 +2,7 @@ import 'package:html/dom.dart' as dom;
 import 'package:mtbbs/api/helpers.dart';
 import 'package:mtbbs/core/parser/xml_helper.dart';
 import 'package:mtbbs/core/utils/logger.dart';
-import 'package:mtbbs/core/utils/uid_util.dart';
+import 'package:mtbbs/core/utils/format/uid_util.dart';
 
 /// 排行榜条目
 class RankItem {

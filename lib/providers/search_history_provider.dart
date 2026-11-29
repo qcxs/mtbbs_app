@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:mtbbs/core/utils/database_helper.dart';
+import 'package:mtbbs/core/utils/db/database_helper.dart';
 
 /// 搜索历史记录
 class SearchHistoryItem {

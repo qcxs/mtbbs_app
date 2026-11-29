@@ -1,7 +1,7 @@
 import 'package:mtbbs/api/helpers.dart';
-import 'package:mtbbs/core/app/page_helper.dart';
+import 'package:mtbbs/core/app/nav/page_helper.dart';
 import 'package:mtbbs/core/utils/logger.dart';
-import 'package:mtbbs/core/utils/url_util.dart';
+import 'package:mtbbs/core/utils/url/url_util.dart';
 
 /// 积分公式响应解析 — PC 版 DOM
 ///

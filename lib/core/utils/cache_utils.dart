@@ -4,12 +4,12 @@ import 'dart:typed_data';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
-import 'package:mtbbs/core/app/app_paths.dart';
-import 'package:mtbbs/core/app/avatar_redirect_store.dart';
+import 'package:mtbbs/core/app/runtime/app_paths.dart';
+import 'package:mtbbs/core/app/assets/avatar_redirect_store.dart';
 import 'package:mtbbs/core/utils/logger.dart';
-import 'package:mtbbs/core/utils/url_util.dart';
-import 'package:mtbbs/core/app/session_registry.dart';
-import 'package:mtbbs/core/app/site_store.dart';
+import 'package:mtbbs/core/utils/url/url_util.dart';
+import 'package:mtbbs/core/app/site/session_registry.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/settings/settings_repository.dart';
 
 export 'package:mtbbs/platform/optional/webview_support.dart'

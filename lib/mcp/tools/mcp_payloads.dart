@@ -1,9 +1,9 @@
 import 'package:dio/dio.dart' show DioException;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:mtbbs/config/build_config.dart';
-import 'package:mtbbs/core/app/session_registry.dart';
-import 'package:mtbbs/core/app/site_store.dart';
-import 'package:mtbbs/core/parser/bbcode2html.dart';
+import 'package:mtbbs/core/app/site/session_registry.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
+import 'package:mtbbs/core/parser/bbcode2html/bbcode2html.dart';
 import 'package:mtbbs/mcp/mcp_scope.dart';
 import 'package:mtbbs/mcp/mcp_types.dart';
 
