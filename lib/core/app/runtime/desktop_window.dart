@@ -34,6 +34,9 @@ Brightness windowBrightnessFor(ThemeMode mode) => switch (mode) {
 Future<void> initDesktopWindow({required Brightness brightness}) async {
   if (!Platform.isWindows) return;
   await windowManager.ensureInitialized();
+  // 窗口关闭统一交给 EditorWindowCloseGuard（按编辑器是否活跃拦截），
+  // 这里先开启拦截，避免守卫注册前窗口被直接关闭。
+  await windowManager.setPreventClose(true);
   final options = WindowOptions(
     minimumSize: const Size(400, 720),
     center: true,

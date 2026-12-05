@@ -266,7 +266,12 @@ extension _BrowserPageActions on _BrowserPageState {
       final auth = context.read<AuthProvider>();
       final index = auth.accounts.indexWhere((a) => a.uid == picked.uid);
       if (index < 0) return;
-      await auth.switchTo(index);
+      final decision = await ensureIdentitySwitchAllowed(
+        context,
+        action: '切换账号',
+      );
+      if (decision == IdentitySwitchDecision.cancel) return;
+      await auth.switchTo(index, force: true);
     } else {
       // 选中项成为该站「默认用户」：浏览器与 App 的跨站页面共用同一个身份
       await SessionRegistry.instance.setDefaultAccount(

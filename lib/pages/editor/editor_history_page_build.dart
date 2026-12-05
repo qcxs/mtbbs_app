@@ -6,7 +6,7 @@ extension on _EditorHistoryPageState {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('编辑历史'),
+        title: Text(widget.sessionKey.isEmpty ? '草稿与快照' : '编辑历史'),
         surfaceTintColor: cs.surface,
         actions: [
           IconButton(
@@ -32,14 +32,101 @@ extension on _EditorHistoryPageState {
       return PageErrorWidget(message: _error!, onRetry: _load, showBack: false);
     }
 
-    if (_sessions.isEmpty) {
-      return const EmptyView(icon: Icons.history, text: '暂无编辑历史');
-    }
+    return ListenableBuilder(
+      listenable: EditorDraftRegistry.instance.count,
+      builder: (context, _) {
+        final live = EditorDraftRegistry.instance.drafts;
+        if (_sessions.isEmpty && live.isEmpty) {
+          return const EmptyView(icon: Icons.history, text: '暂无编辑历史');
+        }
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            if (live.isNotEmpty) _buildLiveDraftsCard(live),
+            for (final session in _sessions) _buildSessionCard(session),
+          ],
+        );
+      },
+    );
+  }
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: _sessions.length,
-      itemBuilder: (_, i) => _buildSessionCard(_sessions[i]),
+  /// 后台草稿（内存实例）——恢复不请求；关闭即放弃
+  Widget _buildLiveDraftsCard(List<LiveEditorDraft> drafts) {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            child: Row(
+              children: [
+                Icon(Icons.edit_note, size: 20, color: cs.primary),
+                const SizedBox(width: 8),
+                Text(
+                  '后台草稿（${drafts.length}）',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '继续编辑不发送请求',
+                  style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          for (final draft in drafts)
+            ListTile(
+              dense: true,
+              leading: _typeIcon(draft.sessionKey),
+              title: Text(
+                draft.displayTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              subtitle: Text(
+                [
+                  _typeLabel(draft.sessionKey),
+                  if (draft.data.session.tid.isNotEmpty)
+                    'tid ${draft.data.session.tid}',
+                  if (draft.data.session.pid.isNotEmpty)
+                    'pid ${draft.data.session.pid}',
+                  if (draft.data.session.siteHost.isNotEmpty)
+                    draft.data.session.siteHost,
+                ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _actionChip(
+                    label: '继续',
+                    icon: Icons.play_arrow_outlined,
+                    onTap: () => _resumeLive(draft),
+                  ),
+                  const SizedBox(width: 4),
+                  _actionChip(
+                    label: '放弃',
+                    icon: Icons.close,
+                    color: cs.error,
+                    onTap: () => _discardLive(draft),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -357,10 +444,47 @@ extension on _EditorHistoryPageState {
             children: [
               _detailRow('时间', formatDateTimeFull(snapshot.createdAt)),
               _detailRow('类型', snapshot.isManual ? '手动保存' : '自动快照'),
+              _detailRow('编辑器', _typeLabel(snapshot.sessionKey)),
+              if (snapshot.sessionKey.isNotEmpty)
+                _detailRow('会话', snapshot.sessionKey),
               _detailRow('字数', '${snapshot.wordCount} 字'),
-              if (snapshot.pendingAids.isNotEmpty)
-                _detailRow('图片', '${snapshot.pendingAids.length} 张'),
+              if (snapshot.fid.isNotEmpty) _detailRow('fid', snapshot.fid),
               if (snapshot.tid.isNotEmpty) _detailRow('tid', snapshot.tid),
+              if (snapshot.pid.isNotEmpty) _detailRow('pid', snapshot.pid),
+              if (snapshot.siteHost.isNotEmpty)
+                _detailRow('站点', snapshot.siteHost),
+              if (snapshot.identityKey.isNotEmpty)
+                _detailRow('身份', snapshot.identityKey),
+              if (snapshot.pendingAids.isNotEmpty)
+                _detailRow('待绑定', snapshot.pendingAids.join(', ')),
+              if (snapshot.pageData.formhash.isNotEmpty)
+                _detailRow('formhash', snapshot.pageData.formhash),
+              if (snapshot.pageData.posttime.isNotEmpty)
+                _detailRow('posttime', snapshot.pageData.posttime),
+              if (snapshot.pageData.uploadHash.isNotEmpty)
+                _detailRow('uploadHash', snapshot.pageData.uploadHash),
+              if (snapshot.pageData.fetchedUrl.isNotEmpty)
+                _detailRow('页面', snapshot.pageData.fetchedUrl),
+              if (snapshot.data.media.images.isNotEmpty)
+                _detailRow(
+                  '图片',
+                  snapshot.data.media.images
+                      .map(
+                        (e) =>
+                            'aid ${e['aid'] ?? ''} · ${e['src'] ?? ''}',
+                      )
+                      .join('\n'),
+                ),
+              if (snapshot.data.media.attachments.isNotEmpty)
+                _detailRow(
+                  '附件',
+                  snapshot.data.media.attachments
+                      .map(
+                        (e) =>
+                            'aid ${e['aid'] ?? ''} · ${e['filename'] ?? ''}',
+                      )
+                      .join('\n'),
+                ),
               const SizedBox(height: 12),
               const Divider(height: 1),
               const SizedBox(height: 8),

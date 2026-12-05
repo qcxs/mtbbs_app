@@ -418,8 +418,12 @@ extension AuthAccounts on AuthProvider {
 
   // ==================== 账号切换 ====================
 
-  Future<void> switchTo(int index) async {
-    if (index < 0 || index >= _currentAccounts.length) return;
+  Future<bool> switchTo(int index, {bool force = false}) async {
+    if (!force && EditorActivity.isActive) {
+      AppLogger.w('AUTH', '编辑器活跃，已阻止切换账号');
+      return false;
+    }
+    if (index < 0 || index >= _currentAccounts.length) return false;
     _currentActiveIndex = index;
     final account = _currentAccounts[index];
     if (account.uid == '0') {
@@ -432,14 +436,19 @@ extension AuthAccounts on AuthProvider {
     _saveActive();
     await SessionRegistry.instance.onAccountsChanged(_host);
     _notify();
+    return true;
   }
 
   // ==================== 退出 ====================
 
-  Future<void> logout() async {
-    if (_currentActiveIndex < 0) return;
+  Future<bool> logout({bool force = false}) async {
+    if (!force && EditorActivity.isActive) {
+      AppLogger.w('AUTH', '编辑器活跃，已阻止退出登录');
+      return false;
+    }
+    if (_currentActiveIndex < 0) return false;
     final account = _currentAccounts[_currentActiveIndex];
-    if (account.uid == '0') return;
+    if (account.uid == '0') return false;
 
     await ApiService().deleteAccountJar(account.username);
     _currentAccounts.removeAt(_currentActiveIndex);
@@ -457,6 +466,7 @@ extension AuthAccounts on AuthProvider {
 
     _saveState();
     _notify();
+    return true;
   }
 
   // ==================== 持久化 ====================

@@ -29,6 +29,26 @@ extension on _ThreadViewPageState {
     return true;
   }
 
+  /// 后台编辑器（从胶囊恢复）提交成功：`push` 的接收方已不存在，改用广播回写。
+  void _onEditorSubmitted(AppEvent event) {
+    if (!mounted || _isCacheMode) return;
+    final e = event as EditorSubmittedEvent;
+    if (e.tid != widget.tid) return;
+    if (e.pid.isEmpty) return;
+    if (e.editorType == EditorType.editPost ||
+        e.editorType == EditorType.editReply) {
+      unawaited(_replacePost(e.pid));
+      return;
+    }
+    if (e.editorType != EditorType.comment &&
+        e.editorType != EditorType.reply) {
+      return;
+    }
+    if (e.needsApproval) return;
+    unawaited(_appendPost(e.pid, scroll: false));
+    unawaited(_reloadMainPostIfLocked());
+  }
+
   // ==================== 迷你编辑器 ====================
 
   /// 展开迷你编辑器，目标 = 评论帖子

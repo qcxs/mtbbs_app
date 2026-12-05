@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:mtbbs/config/site_config.dart';
+import 'package:mtbbs/core/app/guard/editor_activity.dart';
 import 'package:mtbbs/core/app/runtime/event_bus.dart';
 import 'package:mtbbs/core/app/site/site_cdn.dart';
+import 'package:mtbbs/core/utils/logger.dart';
 
 /// 站点状态存储 — 可观察的 ChangeNotifier
 ///
@@ -88,14 +90,24 @@ class SiteStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 切换到指定索引的站点
-  void switchTo(int index) {
-    if (index == _currentIndex) return;
-    if (index < 0 || index >= _sites.length) return;
+  /// 切换到指定索引的站点。
+  ///
+  /// 有编辑器/后台草稿活跃时，切换到**不同 host**会被拒绝（返回 false）；
+  /// UI 入口应先经 `ensureIdentitySwitchAllowed` 让用户选择，再以 `force: true`
+  /// 放行。同 host 的刷新（UA、头像模板、站点列表重排）不受影响。
+  bool switchTo(int index, {bool force = false}) {
+    if (index < 0 || index >= _sites.length) return false;
+    final hostChanged = _sites[index].host != current.host;
+    if (!force && hostChanged && EditorActivity.isActive) {
+      AppLogger.w('SITE', '编辑器活跃，已阻止切换站点');
+      return false;
+    }
+    if (index == _currentIndex) return true;
     final prev = current;
     _currentIndex = index;
     notifyListeners();
     EventBus.fire(SiteChangedEvent(previous: prev, current: current));
+    return true;
   }
 
   /// 更新当前站点的板块列表

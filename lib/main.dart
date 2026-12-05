@@ -41,6 +41,8 @@ import 'package:mtbbs/core/utils/cache_utils.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/core/utils/ui/max_screen_size.dart';
 import 'package:mtbbs/mcp/mcp.dart';
+import 'package:mtbbs/pages/editor/editor_resume_capsule.dart';
+import 'package:mtbbs/pages/editor/editor_window_close_guard.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/widgets/dialog/mcp_quick_dialog.dart';
 import 'package:mtbbs/widgets/dialog/update_dialog.dart';
@@ -87,6 +89,8 @@ void main() async {
   // 桌面窗口初始化：最小尺寸 + 恢复上次窗口尺寸/位置/最大化状态
   // （依赖 settings.themeMode，故放在 settings 加载后）
   await initDesktopWindow(brightness: windowBrightnessFor(settings.themeMode));
+  // 窗口关闭守卫：按编辑器是否活跃（含后台草稿）拦截，而不是只看编辑器页
+  EditorWindowCloseGuard.init();
 
   // 把错峰间隔、缓存管理器、头像重定向有效期同步到全局服务
   settings.applyRuntimeConfig();
@@ -445,7 +449,15 @@ class MyApp extends StatelessWidget {
                 settings: settings,
                 auth: auth,
                 child: _WindowBackgroundSync(
-                  child: child ?? const SizedBox.shrink(),
+                  // 编辑器可「最小化」到后台：胶囊挂在根 Navigator 之上，
+                  // 任意页面（含弹窗）都能看到并一键恢复。
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      child ?? const SizedBox.shrink(),
+                      EditorResumeCapsule(router: router),
+                    ],
+                  ),
                 ),
               ),
             ),

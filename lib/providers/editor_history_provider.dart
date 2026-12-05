@@ -233,7 +233,7 @@ class EditorHistoryProvider extends ChangeNotifier {
     final list = _autoMap.putIfAbsent(snapshot.sessionKey, () => []);
     if (list.isNotEmpty) {
       final last = list.last;
-      if (last.title == snapshot.title && last.content == snapshot.content) {
+      if (last.signature == snapshot.signature) {
         return;
       }
     }

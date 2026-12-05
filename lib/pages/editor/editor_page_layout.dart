@@ -88,7 +88,7 @@ extension on _EditorPageState {
           ),
         },
         child: PopScope(
-          canPop: !_hasUnsavedChanges,
+          canPop: _allowPop || !_hasUnsavedChanges,
           onPopInvokedWithResult: (didPop, _) async {
             if (didPop) return;
             final ok = await _requestExit();
@@ -111,11 +111,21 @@ extension on _EditorPageState {
                     onPressed: () =>
                         _setState(() => _showPreview = !_showPreview),
                   ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.picture_in_picture_alt_outlined,
+                    size: 20,
+                  ),
+                  tooltip: '最小化（稍后继续）',
+                  onPressed: _isSubmitting ? null : _minimizeToBackground,
+                ),
                 PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert, size: 20),
                   tooltip: '更多',
                   onSelected: (value) async {
                     switch (value) {
+                      case 'minimize':
+                        _minimizeToBackground();
                       case 'save':
                         await _saveManualSnapshot();
                       case 'history':
@@ -169,6 +179,18 @@ extension on _EditorPageState {
                     }
                   },
                   itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'minimize',
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.picture_in_picture_alt_outlined,
+                          size: 20,
+                        ),
+                        title: Text('最小化，去浏览'),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ),
                     const PopupMenuItem(
                       value: 'save',
                       child: ListTile(

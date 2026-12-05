@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:provider/provider.dart';
 import 'package:mtbbs/config/site_config.dart';
+import 'package:mtbbs/core/app/guard/editor_activity.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
+import 'package:mtbbs/pages/editor/editor_identity_switch_guard.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/core/app/runtime/app_orchestrator.dart';
@@ -75,11 +77,24 @@ class SiteManagement {
                   groupValue: current,
                   onChanged: (v) async {
                     if (v == null) return;
+                    if (v == current) {
+                      if (ctx.mounted) Navigator.of(ctx).pop();
+                      return;
+                    }
+                    final decision = await ensureIdentitySwitchAllowed(
+                      context,
+                      action: '切换站点',
+                    );
+                    if (decision == IdentitySwitchDecision.cancel) return;
+                    // 守卫可能把调用方页面一起 pop（编辑器在下方时），
+                    // 因此 auth 必须在守卫前取好
+                    final auth = context.read<AuthProvider>();
                     final orchestrator = AppOrchestrator(
                       settings: settings,
-                      auth: context.read<AuthProvider>(),
+                      auth: auth,
                     );
-                    await orchestrator.switchSite(v);
+                    final ok = await orchestrator.switchSite(v, force: true);
+                    if (!ok) return;
                     if (ctx.mounted) Navigator.of(ctx).pop();
                     if (context.mounted) {
                       showToast(
@@ -166,6 +181,10 @@ class SiteManagement {
           ),
           FilledButton(
             onPressed: () async {
+              if (EditorActivity.isActive) {
+                showToast('有未完成的编辑，请先处理编辑器或后台草稿');
+                return;
+              }
               Navigator.of(dctx).pop();
               final count = await settings.restoreDefaultSites();
               if (context.mounted) {
@@ -210,6 +229,11 @@ class SiteManagement {
             style: FilledButton.styleFrom(backgroundColor: cs.error),
             onPressed: () async {
               final wasCurrent = index == settings.currentSiteIndex;
+              if (wasCurrent && EditorActivity.isActive) {
+                // 删除当前站点等于强制换站：先让用户处理编辑器/后台草稿
+                showToast('有未完成的编辑，请先处理编辑器或后台草稿');
+                return;
+              }
               await settings.deleteSite(index);
               if (ctx.mounted) Navigator.of(ctx).pop();
               // 关闭父级站点选择器对话框
@@ -309,16 +333,21 @@ class _EditSiteDialogState extends State<_EditSiteDialog> {
       url = 'https://$url';
     }
     if (_rejectCleartextSiteOnAndroid(url)) return;
-    await widget.settings.updateSite(
-      widget.index,
-      widget.site.copyWith(
-        name: name,
-        baseUrl: url,
-        loginPagePath: loginPath,
-        avatarTemplate: avatarTemplate,
-        clearAvatarTemplate: avatarTemplate.isEmpty,
-      ),
+    final newSite = widget.site.copyWith(
+      name: name,
+      baseUrl: url,
+      loginPagePath: loginPath,
+      avatarTemplate: avatarTemplate,
+      clearAvatarTemplate: avatarTemplate.isEmpty,
     );
+    // 修改当前站点地址 = 换站：有编辑器/后台草稿时先拦住
+    if (widget.index == widget.settings.currentSiteIndex &&
+        newSite.host != widget.site.host &&
+        EditorActivity.isActive) {
+      showToast('有未完成的编辑，请先处理编辑器或后台草稿');
+      return;
+    }
+    await widget.settings.updateSite(widget.index, newSite);
     if (!mounted) return;
     Navigator.of(context).pop();
     showToast('已更新「$name」', duration: const Duration(seconds: 1));

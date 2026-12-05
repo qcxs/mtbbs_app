@@ -123,12 +123,17 @@ extension on _ThreadViewPageState {
       (s) => s.host == _session.host,
     );
     if (index < 0) return;
-    final orchestrator = AppOrchestrator(
-      settings: context.read<SettingsProvider>(),
-      auth: context.read<AuthProvider>(),
+    // 守卫可能把调用方页面一起 pop，provider 先取好
+    final settings = context.read<SettingsProvider>();
+    final auth = context.read<AuthProvider>();
+    final decision = await ensureIdentitySwitchAllowed(
+      context,
+      action: '切换站点',
     );
-    await orchestrator.switchSite(index);
-    if (!mounted) return;
+    if (decision == IdentitySwitchDecision.cancel) return;
+    final orchestrator = AppOrchestrator(settings: settings, auth: auth);
+    final ok = await orchestrator.switchSite(index, force: true);
+    if (!ok || !mounted) return;
     // 当前 location 仍带旧的 site= 参数（指向刚变成作用域会话的站点），
     // 换成不带 site= 的同一帖子，即用新当前站点 + 全局账号打开
     final page = _currentPage > 1 ? '?page=$_currentPage' : '';

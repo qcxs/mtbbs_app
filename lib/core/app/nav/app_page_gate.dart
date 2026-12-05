@@ -87,7 +87,10 @@ bool get browserOnlyMode =>
 /// 必须放行设置，否则开关只能进不能出——用户会被锁死在浏览器里改不回来。
 bool isBrowserOnlyExempt(String location) {
   final path = location.split('?').first;
-  return path.startsWith('/browser') || path.startsWith('/settings');
+  return path.startsWith('/browser') ||
+      path.startsWith('/settings') ||
+      // 草稿与快照是纯本地页面，不依赖站点；降级时也必须进得去
+      path.startsWith('/editor/history');
 }
 
 /// 内置浏览器兜底路径。带 `intercept=false`：浏览器不再二次拦截，
@@ -152,6 +155,8 @@ String? featureIdOf(String location) {
   if (path.startsWith('/online')) return 'online';
   if (path.startsWith('/darkroom')) return 'darkroom';
   if (path.startsWith('/pm/chat')) return 'pm';
+  // 草稿与快照页是纯本地页面（没有对应站内 URL），不受编辑器接管开关影响
+  if (path == '/editor/history') return null;
   if (path.startsWith('/editor')) return 'editor';
   if (path.startsWith('/groups')) return 'groups';
   if (path.startsWith('/credit-log')) return 'creditLog';

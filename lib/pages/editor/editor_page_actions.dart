@@ -2,6 +2,84 @@ part of 'editor_page.dart';
 
 /// 退出确认、提交发布与历史快照恢复。
 extension on _EditorPageState {
+  /// 最小化到后台：把会话与界面状态转交 [EditorDraftRegistry] 后正常退出路由。
+  ///
+  /// 不做「放弃/保存」确认——内容既在内存里，也刚写过自动快照。退出后用户可以
+  /// 照常浏览首页/导读/帖子，再从悬浮胶囊回来继续编辑。
+  void _minimizeToBackground() {
+    if (_isSubmitting) {
+      showToast('正在提交，请稍候');
+      return;
+    }
+    if (!Navigator.of(context).canPop()) {
+      // 极端情况：编辑器是唯一页面，退出后无处可去
+      showToast('当前页面无法最小化');
+      return;
+    }
+    try {
+      _saveAutoSnapshot();
+    } catch (_) {}
+    final draft = LiveEditorDraft(
+      sessionKey: _session.sessionKey,
+      data: _captureDraftData(),
+      session: _session,
+      undoValue: _undoController.value,
+    );
+    if (!EditorDraftRegistry.instance.put(draft)) {
+      showToast(
+        '后台草稿已达上限（${EditorDraftRegistry.maxDrafts} 个），'
+        '请先在胶囊列表中处理一个',
+      );
+      return;
+    }
+    _handedOffToBackground = true;
+    _autoSaveTimer?.cancel();
+    AppLogger.i('EDITOR', 'minimized to background: ${draft.sessionKey}');
+    // 先让 PopScope 放行，再在下一帧 pop（同帧 pop 仍会读到旧的 canPop）
+    _setState(() => _allowPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
+  /// 身份切换守卫的关闭回调。
+  ///
+  /// `saveSnapshot=true`：写手动快照（不受最短字数限制）后关闭；
+  /// `saveSnapshot=false`：短内容/用户选择不保存，直接关闭。
+  /// 不再收进后台胶囊：切身份后胶囊里的草稿打开也会被清空，没有保留意义。
+  Future<void> _closeForIdentitySwitch({required bool saveSnapshot}) async {
+    if (!mounted) return;
+
+    // 先关掉压在这个编辑器上面的弹窗/页面（如用户管理弹窗），
+    // 保证后面 pop 的是编辑器自己。
+    final route = ModalRoute.of(context);
+    if (route != null) {
+      Navigator.of(context).popUntil((r) => r == route);
+    }
+    if (!mounted) return;
+
+    if (saveSnapshot && _hasUnsavedChanges) {
+      try {
+        await context.read<EditorHistoryProvider>().addManualSnapshot(
+          _buildSnapshot(isManual: true),
+        );
+      } catch (e) {
+        AppLogger.w('EDITOR', 'identity switch snapshot failed: $e');
+      }
+    }
+    _isLeavingNormally = true;
+
+    _autoSaveTimer?.cancel();
+    _allowPop = true;
+    if (!mounted) return;
+    _setState(() {});
+    // 让 PopScope 收到放行，再 pop；最后等卸载完成
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
   /// 请求退出编辑器，处理未保存内容。
   /// 返回 true 确认退出，false 取消。
   Future<bool> _requestExit() async {
@@ -141,6 +219,19 @@ extension on _EditorPageState {
           _session.sessionKey,
         );
 
+        // 后台恢复的编辑器没有 push 接收方：广播结果，让仍在栈里的帖子页
+        // 自行追加新楼 / 刷新被编辑楼层。
+        if (_restoredFromBackground) {
+          EventBus.fire(
+            EditorSubmittedEvent(
+              editorType: _session.editorType,
+              tid: _session.tid.isNotEmpty ? _session.tid : widget.tid,
+              pid: result.pid,
+              needsApproval: needsApproval,
+            ),
+          );
+        }
+
         // 发帖成功后的落点（覆盖编辑器路由，返回时回到来源页）：
         // - 拿到 tid（响应含 tid，含伪静态 redirect / succeedhandle 第 3 参对象）→ 直接打开新帖
         // - 拿不到 tid（响应里无任何 tid 线索）→ 打开「我的帖子」：刚发布的必是第一条
@@ -221,35 +312,91 @@ extension on _EditorPageState {
     }
 
     _saveManualSnapshot();
-    _session.titleCtl.text = snapshot.title;
-    _session.contentCtl.text = snapshot.content;
-    _session.contentCtl.pendingAids = snapshot.pendingAids.toSet();
-    _session.pageData = snapshot.pageData.toPageFormData();
+    final state = snapshot.data.session;
+    _session.titleCtl.text = state.title;
+    _session.contentCtl.text = state.content;
+    _session.contentCtl.pendingAids = state.pendingAids.toSet();
+    _session.pageData = state.pageData.toPageFormData();
+    _session.quotedPost = state.quotedPost?.map(
+      (k, v) => MapEntry(k, v as dynamic),
+    );
+    if (state.emojiMap.isNotEmpty) {
+      _session.emojiMap = Map.from(state.emojiMap);
+    }
+    _session.seccodeCtl.text = state.seccodeAnswer;
+    _session.secqaaCtl.text = state.secqaaAnswer;
 
-    // 从快照预填充图片/附件映射（供恢复后预览使用，
-    // _doFetchPage 后若新页面无这些图片，再兜底合并）
-    for (final img in snapshot.pageData.images) {
-      final aid = img['aid'];
-      final src = img['src'];
-      if (aid != null && src != null && aid.isNotEmpty && src.isNotEmpty) {
-        _images.addAidSrc(aid, src);
+    // 媒体：v2 快照自带完整列表；v1 只有 pageData.images，按旧方式兜底
+    final media = snapshot.data.media;
+    _images.restoreState(
+      list: media.images,
+      ignoredAids: media.ignoredAids,
+      srcByAid: media.aidToSrc,
+    );
+    if (media.images.isEmpty) {
+      for (final img in snapshot.pageData.images) {
+        final aid = img['aid'];
+        final src = img['src'];
+        if (aid != null && src != null && aid.isNotEmpty && src.isNotEmpty) {
+          _images.addAidSrc(aid, src);
+        }
       }
     }
+    _attachmentList = List<Map<String, dynamic>>.from(media.attachments);
+    _aidToAttachment = {
+      for (final e in media.aidToAttachment.entries)
+        e.key: Map<String, String>.from(e.value),
+    };
+    _attachmentSheetDataNotifier.value = _AttachmentSheetData(
+      _attachmentList,
+      false,
+    );
 
-    if (snapshot.quotedPost != null) {
-      _session.quotedPost = snapshot.quotedPost!.map(
-        (k, v) => MapEntry(k, v as dynamic),
+    // 界面状态与基线
+    final ui = snapshot.data.ui;
+    _showPreview = ui.showPreview;
+    _showImagePanel = ui.showImagePanel;
+    _dismissedHints.addAll(ui.dismissedHints);
+    _hasEmojiWarning = ui.hasEmojiWarning;
+    if (ui.scrollOffset > 0) {
+      _restoredScrollOffset = ui.scrollOffset;
+      _restoreScrollAfterFrame();
+    }
+    final base = ui.selectionBase;
+    final extent = ui.selectionExtent;
+    if (base != null &&
+        extent != null &&
+        base >= 0 &&
+        extent >= 0 &&
+        base <= _session.contentCtl.text.length &&
+        extent <= _session.contentCtl.text.length) {
+      _session.contentCtl.selection = TextSelection(
+        baseOffset: base,
+        extentOffset: extent,
       );
     }
-    if (snapshot.emojiMap.isNotEmpty) {
-      _session.emojiMap = Map.from(snapshot.emojiMap);
+
+    final baseline = snapshot.data.baseline;
+    if (baseline.initialTitle.isNotEmpty ||
+        baseline.initialContent.isNotEmpty) {
+      _initialTitle = baseline.initialTitle;
+      _initialContent = baseline.initialContent;
+      _initialPendingAids = Set.of(baseline.initialPendingAids);
+      _lastSavedTitle = baseline.lastSavedTitle;
+      _lastSavedContent = baseline.lastSavedContent;
+      _lastSavedPendingAids = Set.of(baseline.lastSavedPendingAids);
+      _hasUnsavedChanges = baseline.hasUnsavedChanges;
+    } else {
+      // v1：没有基线，按旧行为以快照内容作为初始内容
+      _initialTitle = state.title;
+      _initialContent = state.content;
+      _updateHasChanges();
     }
-    _initialTitle = snapshot.title;
-    _initialContent = snapshot.content;
-    _updateHasChanges();
+
     _setState(() {});
-    _doFetchPage(preserveContent: true);
-    showToast('已恢复快照，正在刷新页面数据...');
+    // 只刷新会话（formhash / 验证码），不重新拉图片/附件：媒体已从快照恢复
+    _doFetchPage(preserveContent: true, fetchMedia: false, soft: true);
+    showToast('已恢复快照');
     AppLogger.i('EDITOR', 'restored snapshot: $snapshotId');
   }
 }

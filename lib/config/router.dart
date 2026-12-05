@@ -29,6 +29,7 @@ import 'package:mtbbs/pages/settings/settings_group_page.dart';
 import 'package:mtbbs/pages/tools/codec_page.dart';
 import 'package:mtbbs/pages/thread/thread_view_page.dart';
 import 'package:mtbbs/pages/editor/editor_page.dart';
+import 'package:mtbbs/pages/editor/editor_draft_registry.dart';
 import 'package:mtbbs/pages/editor/editor_history_page.dart';
 import 'package:mtbbs/pages/user/user_profile_page.dart';
 import 'package:mtbbs/pages/user/wall_page.dart';
@@ -250,12 +251,20 @@ GoRouter buildRouter({
                 'editReply' => EditorType.editReply,
                 _ => EditorType.post,
               };
+              final fid = state.uri.queryParameters['fid'] ?? '';
+              final tid = state.uri.queryParameters['tid'] ?? '';
+              final pid = state.uri.queryParameters['pid'] ?? '';
+              // 显式恢复（胶囊 / 快照页经 extra 传入）；同目标自动续写在
+              // EditorPage.initState 里查注册表，避免路由重建时重复取走。
               return NoTransitionPage(
                 child: EditorPage(
                   type: type,
-                  fid: state.uri.queryParameters['fid'] ?? '',
-                  tid: state.uri.queryParameters['tid'] ?? '',
-                  pid: state.uri.queryParameters['pid'] ?? '',
+                  fid: fid,
+                  tid: tid,
+                  pid: pid,
+                  restore: state.extra is EditorRestoreSource
+                      ? state.extra as EditorRestoreSource
+                      : null,
                 ),
               );
             },

@@ -9,6 +9,7 @@ import 'package:mtbbs/api/home/credit/export.dart' as credit_api;
 import 'package:mtbbs/services/api_service.dart';
 import 'package:mtbbs/services/thread_cache_service.dart';
 import 'package:mtbbs/models/managed_item.dart';
+import 'package:mtbbs/core/app/guard/editor_activity.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/app/site/session_registry.dart';
 import 'package:mtbbs/core/app/assets/avatar_url.dart';

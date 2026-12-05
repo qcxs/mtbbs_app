@@ -13,6 +13,11 @@ extension SettingsSites on SettingsProvider {
     if (index < 0 || index >= _sites.length) return;
     // 内置默认站点（MT / 52）不可删除，UI 未拦截时也不允许落库
     if (SiteConfig.isDefaultSite(_sites[index])) return;
+    // 删除当前站点 = 换站：编辑器/后台草稿活跃时不允许（入口已提示，这里兜底）
+    if (index == _currentSiteIndex && EditorActivity.isActive) {
+      AppLogger.w('SETTINGS', '编辑器活跃，已阻止删除当前站点');
+      return;
+    }
     _sites.removeAt(index);
     if (_currentSiteIndex >= _sites.length) {
       _currentSiteIndex = _sites.length - 1;
@@ -22,6 +27,13 @@ extension SettingsSites on SettingsProvider {
 
   Future<void> updateSite(int index, Site site) async {
     if (index < 0 || index >= _sites.length) return;
+    // 修改当前站点域名 = 换站：编辑器/后台草稿活跃时不允许（入口已提示，这里兜底）
+    if (index == _currentSiteIndex &&
+        site.host != _sites[index].host &&
+        EditorActivity.isActive) {
+      AppLogger.w('SETTINGS', '编辑器活跃，已阻止修改当前站点域名');
+      return;
+    }
     _sites[index] = site;
     if (index == _currentSiteIndex) {
       final idx = SiteStore.instance.sites.indexWhere(

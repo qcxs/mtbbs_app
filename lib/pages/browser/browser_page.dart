@@ -15,6 +15,7 @@ import 'package:mtbbs/core/app/site/cookie_sync.dart';
 import 'package:mtbbs/core/app/site/session_registry.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/core/utils/url/url_router.dart';
+import 'package:mtbbs/pages/editor/editor_identity_switch_guard.dart';
 import 'package:mtbbs/services/api_service.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';

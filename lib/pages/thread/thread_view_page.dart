@@ -11,6 +11,8 @@ import 'package:mtbbs/core/app/site/site_session.dart';
 import 'package:mtbbs/core/app/site/site_scope.dart';
 import 'package:mtbbs/core/app/site/session_registry.dart';
 import 'package:mtbbs/core/app/runtime/app_orchestrator.dart';
+import 'package:mtbbs/core/app/guard/editor_activity.dart';
+import 'package:mtbbs/core/app/runtime/event_bus.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/app/assets/emoji_loader.dart';
 import 'package:mtbbs/widgets/layout/page_error_widget.dart';
@@ -35,6 +37,7 @@ import 'package:mtbbs/models/editor_snapshot.dart';
 import 'package:mtbbs/config/toolbar_config.dart';
 import 'package:mtbbs/pages/editor/editor_session.dart';
 import 'package:mtbbs/pages/editor/editor_draft_handoff.dart';
+import 'package:mtbbs/pages/editor/editor_identity_switch_guard.dart';
 import 'package:mtbbs/pages/editor/forum_image_drawer.dart';
 import 'package:mtbbs/pages/editor/forum_image_controller.dart';
 import 'package:mtbbs/pages/editor/mt_image_sheet.dart';
@@ -200,6 +203,9 @@ class _ThreadViewPageState extends State<ThreadViewPage> {
   bool _editorExpanded = false;
   bool _editorSubmitting = false;
 
+  /// 后台编辑器（最小化恢复）发布成功的事件订阅
+  StreamSubscription<AppEvent>? _editorSubmittedSub;
+
   // ---- 身份监听：编辑期间切站点/切账号必须收起编辑器 ----
   //
   // 迷你编辑器复用的 `_editorSession.pageData.formhash` 属于展开时的身份，
@@ -211,6 +217,10 @@ class _ThreadViewPageState extends State<ThreadViewPage> {
   /// 当前回复目标（null = 评论帖子；非空 = 回复该评论）
   String? _replyTargetName;
   String? _replyTargetPid;
+
+  /// 身份切换前把迷你编辑器内容落快照（不参与切换拦截）
+  late final EditorSnapshot Function() _miniSnapshotter =
+      () => _editorSession.buildSnapshot(isManual: true);
 
   @override
   void initState() {
@@ -226,6 +236,13 @@ class _ThreadViewPageState extends State<ThreadViewPage> {
       uid: () => _session.uid,
       fallbackTid: widget.tid,
     )..addListener(_onImagesChanged);
+
+    // 后台编辑器（最小化恢复）提交成功 → 本页自行回写
+    _editorSubmittedSub = EventBus.stream
+        .where((e) => e is EditorSubmittedEvent)
+        .listen(_onEditorSubmitted);
+
+    EditorActivity.registerMiniEditorSnapshotter(_miniSnapshotter);
   }
 
   @override
@@ -269,6 +286,8 @@ class _ThreadViewPageState extends State<ThreadViewPage> {
 
   @override
   void dispose() {
+    EditorActivity.unregisterMiniEditorSnapshotter(_miniSnapshotter);
+    _editorSubmittedSub?.cancel();
     _authRef?.removeListener(_onIdentityChanged);
     _images.removeListener(_onImagesChanged);
     _images.dispose();

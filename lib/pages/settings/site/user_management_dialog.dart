@@ -7,6 +7,7 @@ import 'package:mtbbs/auth/widgets/login_sheet.dart' show showLoginSheet;
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:mtbbs/config/app_typography.dart';
 import 'package:mtbbs/core/utils/clipboard_helper.dart';
+import 'package:mtbbs/pages/editor/editor_identity_switch_guard.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/widgets/dialog/confirm_dialog.dart';
 
@@ -206,8 +207,25 @@ class UserManagementDialog extends StatelessWidget {
                                   ),
                                   dense: true,
                                   onTap: () async {
-                                    Navigator.of(context).pop();
-                                    await auth.switchTo(i);
+                                    if (i == auth.activeIndex) {
+                                      if (context.mounted) {
+                                        Navigator.of(context).pop();
+                                      }
+                                      return;
+                                    }
+                                    final decision =
+                                        await ensureIdentitySwitchAllowed(
+                                          context,
+                                          action: '切换账号',
+                                        );
+                                    if (decision ==
+                                        IdentitySwitchDecision.cancel) {
+                                      return;
+                                    }
+                                    if (context.mounted) {
+                                      Navigator.of(context).pop();
+                                    }
+                                    await auth.switchTo(i, force: true);
                                   },
                                 ),
                           ],
@@ -298,16 +316,21 @@ class UserManagementDialog extends StatelessWidget {
   }
 
   Future<void> _confirmLogout(BuildContext context, AuthProvider auth) async {
-    Navigator.of(context).pop();
+    final navigator = Navigator.of(context, rootNavigator: true);
+    navigator.pop(); // 关闭用户管理弹窗
     final ok = await showConfirmDialog(
-      context,
+      navigator.context,
       title: '退出登录',
       message: '确定退出 ${auth.username} 吗？\n将清除该账号的登录状态。',
       confirmText: '退出',
     );
-    if (ok == true) {
-      auth.logout();
-    }
+    if (ok != true) return;
+    final decision = await ensureIdentitySwitchAllowed(
+      navigator.context,
+      action: '退出登录',
+    );
+    if (decision == IdentitySwitchDecision.cancel) return;
+    await auth.logout(force: true);
   }
 }
 

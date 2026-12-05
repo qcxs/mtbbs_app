@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:mtbbs/providers/editor_history_provider.dart';
 import 'package:mtbbs/models/editor_snapshot.dart';
+import 'package:mtbbs/pages/editor/editor_draft_registry.dart';
+import 'package:mtbbs/auth/providers/auth_provider.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/utils/format/formatters.dart';
 import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
@@ -92,8 +96,91 @@ class _EditorHistoryPageState extends State<EditorHistoryPage> {
 
   // ==================== 操作 ====================
 
-  void _restore(EditorSnapshot snapshot) {
-    Navigator.of(context).pop({'action': 'restore', 'snapshotId': snapshot.id});
+  Future<void> _restore(EditorSnapshot snapshot) async {
+    // 从编辑器菜单打开（带 key）：仍返回结果给当前编辑器恢复
+    if (widget.sessionKey.isNotEmpty) {
+      Navigator.of(context).pop({'action': 'restore', 'snapshotId': snapshot.id});
+      return;
+    }
+
+    // 全局草稿页：直接打开编辑器实例
+    final live = EditorDraftRegistry.instance.findByKey(snapshot.sessionKey);
+    if (live != null) {
+      final ok = await showConfirmDialog(
+        context,
+        title: '该目标已有后台草稿',
+        message: '恢复快照会替换后台草稿；当前后台内容可在编辑历史中找回。',
+        confirmText: '替换',
+        danger: true,
+      );
+      if (ok != true) return;
+      EditorDraftRegistry.instance.discard(snapshot.sessionKey);
+    }
+    if (!mounted) return;
+    // 快照属于其他站点/账号：恢复后编辑器会按当前身份重建，先告知
+    if (snapshot.identityKey.isNotEmpty) {
+      final auth = context.read<AuthProvider>();
+      final current = '${SiteStore.instance.host}|${auth.uid}';
+      if (snapshot.identityKey != current) {
+        final ok = await showConfirmDialog(
+          context,
+          title: '快照属于其他身份',
+          message:
+              '该快照来自 ${snapshot.siteHost.isEmpty ? '其他站点' : snapshot.siteHost}，'
+              '与当前身份不同。恢复后编辑器会按当前身份重建，旧正文会先保存到编辑历史。',
+          confirmText: '继续',
+        );
+        if (ok != true) return;
+      }
+    }
+    if (!mounted) return;
+    _pushSnapshot(snapshot);
+  }
+
+  void _pushSnapshot(EditorSnapshot snapshot) {
+    final s = snapshot.data.session;
+    final query = <String, String>{
+      'type': s.editorType,
+      if (s.fid.isNotEmpty) 'fid': s.fid,
+      if (s.tid.isNotEmpty) 'tid': s.tid,
+      if (s.pid.isNotEmpty) 'pid': s.pid,
+    };
+    context.push(
+      Uri(path: '/editor', queryParameters: query).toString(),
+      extra: SnapshotEditorDraft(
+        data: snapshot.data,
+        snapshotId: snapshot.id,
+      ),
+    );
+  }
+
+  void _resumeLive(LiveEditorDraft draft) {
+    final taken = EditorDraftRegistry.instance.takeByKey(draft.sessionKey);
+    if (taken == null) return;
+    final s = taken.data.session;
+    final query = <String, String>{
+      'type': s.editorType,
+      if (s.fid.isNotEmpty) 'fid': s.fid,
+      if (s.tid.isNotEmpty) 'tid': s.tid,
+      if (s.pid.isNotEmpty) 'pid': s.pid,
+    };
+    context.push(
+      Uri(path: '/editor', queryParameters: query).toString(),
+      extra: taken,
+    );
+  }
+
+  Future<void> _discardLive(LiveEditorDraft draft) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: '放弃后台编辑？',
+      message: '未提交的内容会尽量保存到编辑历史，可在「编辑历史」中找回。',
+      confirmText: '放弃',
+      danger: true,
+    );
+    if (ok != true) return;
+    EditorDraftRegistry.instance.discard(draft.sessionKey);
+    showToast('已放弃后台编辑');
   }
 
   Future<void> _delete(EditorSnapshot snapshot) async {

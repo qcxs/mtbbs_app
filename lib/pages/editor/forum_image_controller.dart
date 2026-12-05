@@ -278,6 +278,27 @@ class ForumImageController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 恢复后台编辑器（最小化）留下的图片状态。
+  ///
+  /// 不触碰正文的 `pendingAids`：它与 [EditorSession] 一起保留，恢复时无需重建。
+  void restoreState({
+    required List<Map<String, dynamic>> list,
+    required Set<String> ignoredAids,
+    required Map<String, String> srcByAid,
+  }) {
+    _list
+      ..clear()
+      ..addAll(list.map((e) => Map<String, dynamic>.from(e)));
+    _ignored
+      ..clear()
+      ..addAll(ignoredAids);
+    aidToSrc
+      ..clear()
+      ..addAll(srcByAid);
+    _loading = false;
+    notifyListeners();
+  }
+
   /// 把活跃 AID 同步到 [BBCodeController.pendingAids]：
   /// "上传但未插入正文"的图片据此在提交时经 `attachnew` 绑定（见 docs/07 #42）。
   void syncPendingAids() {

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:mtbbs/config/site_config.dart';
+import 'package:mtbbs/models/editor_snapshot.dart';
 
 /// 应用内事件总线 — 完全解耦的广播通知机制
 ///
@@ -62,4 +63,23 @@ class SettingsChangedEvent extends AppEvent {
 
   @override
   String get type => 'settings:$scope';
+}
+
+/// 后台编辑器（最小化后恢复）发布成功事件。
+///
+/// 从悬浮胶囊恢复的编辑器，其 `push` 返回值已经没有人接收（原调用方早已
+/// 随最小化结束），因此用广播让仍在栈里的帖子页自行回写新楼/刷新楼层。
+/// 普通（非恢复）编辑器不发此事件，仍走 `push` 返回值，避免重复处理。
+class EditorSubmittedEvent extends AppEvent {
+  final EditorType editorType;
+  final String tid;
+  final String pid;
+  final bool needsApproval;
+
+  EditorSubmittedEvent({
+    required this.editorType,
+    required this.tid,
+    required this.pid,
+    this.needsApproval = false,
+  });
 }

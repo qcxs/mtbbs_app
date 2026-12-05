@@ -2,7 +2,11 @@ part of 'editor_page.dart';
 
 /// 页面/引用数据抓取 — 从绑定的 Discuz 页面提取会话数据，以及引用帖加载。
 extension on _EditorPageState {
-  Future<void> _doFetchPage({bool preserveContent = false}) async {
+  Future<void> _doFetchPage({
+    bool preserveContent = false,
+    bool fetchMedia = true,
+    bool soft = false,
+  }) async {
     // 代次：身份重建 / 再次刷新时，让旧身份的在途请求作废
     final epoch = ++_pageFetchEpoch;
     _setState(() {
@@ -47,8 +51,11 @@ extension on _EditorPageState {
       }
       _setState(() {
         _loadingPage = false;
-        _pageError = result.error ?? '加载失败';
+        if (!soft) _pageError = result.error ?? '加载失败';
       });
+      if (soft) {
+        _addHint('refresh_failed', '页面数据刷新失败，可稍后重试（不影响继续编辑）');
+      }
       return;
     }
 
@@ -57,15 +64,31 @@ extension on _EditorPageState {
       _session.pageData = result;
       _loadingPage = false;
       _pageError = null;
-      // 同步填充已绑定附件映射
-      _aidToAttachment = {
-        for (final att in result.boundAttachments)
-          att['aid'] as String: {
-            'name': att['filename'] ?? '',
-            'size': att['size'] ?? '',
-            'url': 'forum.php?mod=attachment&aid=${att['aid'] ?? ''}',
-          },
-      };
+      // 同步填充已绑定附件映射。
+      // 快照恢复（fetchMedia=false）只补缺失项，保留快照里的附件映射。
+      if (fetchMedia) {
+        _aidToAttachment = {
+          for (final att in result.boundAttachments)
+            att['aid'] as String: {
+              'name': att['filename'] ?? '',
+              'size': att['size'] ?? '',
+              'url': 'forum.php?mod=attachment&aid=${att['aid'] ?? ''}',
+            },
+        };
+      } else {
+        for (final att in result.boundAttachments) {
+          final aid = att['aid']?.toString() ?? '';
+          if (aid.isEmpty) continue;
+          _aidToAttachment.putIfAbsent(
+            aid,
+            () => {
+              'name': att['filename']?.toString() ?? '',
+              'size': att['size']?.toString() ?? '',
+              'url': 'forum.php?mod=attachment&aid=$aid',
+            },
+          );
+        }
+      }
       if (_isEdit && !preserveContent) {
         if (result.title.isNotEmpty) _session.titleCtl.text = result.title;
         if (result.content.isNotEmpty)
@@ -76,7 +99,10 @@ extension on _EditorPageState {
       }
     });
     // 图片列表 + aid→src 映射（由 ForumImageController 通知页面重建）
-    _images.setFromPageImages(result.images, preserve: preserveContent);
+    // 快照恢复只刷新会话时跳过：媒体列表来自快照，不发 imagelist/attachlist。
+    if (fetchMedia) {
+      _images.setFromPageImages(result.images, preserve: preserveContent);
+    }
 
     if (!preserveContent) {
       _initialTitle = _session.titleCtl.text;
@@ -94,8 +120,10 @@ extension on _EditorPageState {
     }
 
     // 异步加载已上传但未绑定的图片和附件
-    _images.refresh();
-    _refreshAttachmentList();
+    if (fetchMedia) {
+      _images.refresh();
+      _refreshAttachmentList();
+    }
 
     // 页面要求人机验证时才拉取，避免给未启用的站点发多余请求
     if (result.captchaRequired) {

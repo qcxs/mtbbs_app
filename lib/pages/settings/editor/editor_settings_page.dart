@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:mtbbs/config/toolbar_config.dart';
@@ -62,6 +63,13 @@ class _EditorSettingsPageState extends State<EditorSettingsPage> {
               max: 50,
               divisions: 49,
               onChanged: (v) => settings.setMaxAutoSnapshots(v.round()),
+            ),
+            ListTile(
+              leading: _iconBox(Icons.history, cs.onSurfaceVariant),
+              title: const Text('草稿与快照'),
+              subtitle: const Text('查看后台草稿与快照内容，可恢复为编辑器实例'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/editor/history'),
             ),
             ListTile(
               leading: _iconBox(Icons.delete_sweep, cs.error),

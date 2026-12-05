@@ -270,25 +270,75 @@ class EditorSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ==================== 快照 ====================
+  // ==================== 快照 / 实例状态 ====================
 
-  EditorSnapshot buildSnapshot({required bool isManual}) {
-    return EditorSnapshot(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      sessionKey: sessionKey,
+  /// 导出可序列化的会话状态（完整版编辑器会补充身份/页面加载态）
+  EditorSessionState toState({
+    String identityKey = '',
+    String siteHost = '',
+    String uid = '',
+    bool pageLoaded = false,
+  }) {
+    return EditorSessionState(
       editorType: editorType.name,
-      label: pageTitle,
+      fid: fid,
+      tid: tid,
+      pid: pid,
       title: titleCtl.text,
       content: contentCtl.text,
       pendingAids: contentCtl.pendingAids.toList(),
+      pageData: PageFormDataSnapshot.fromPageFormData(pageData),
       quotedPost: quotedPost?.map((k, v) => MapEntry(k, v.toString())),
+      emojiMap: Map.from(emojiMap),
+      identityKey: identityKey,
+      siteHost: siteHost,
+      uid: uid,
+      seccodeAnswer: seccodeCtl.text,
+      secqaaAnswer: secqaaCtl.text,
+      pageLoaded: pageLoaded,
+    );
+  }
+
+  /// 从可序列化状态重建会话（磁盘快照恢复）。
+  factory EditorSession.fromState(EditorSessionState state) {
+    final session = EditorSession(
+      editorType: state.type,
+      fid: state.fid,
+      tid: state.tid,
+      pid: state.pid,
+    );
+    session.titleCtl.text = state.title;
+    session.contentCtl.text = state.content;
+    session.contentCtl.pendingAids = state.pendingAids.toSet();
+    session.seccodeCtl.text = state.seccodeAnswer;
+    session.secqaaCtl.text = state.secqaaAnswer;
+    session.pageData = state.pageData.toPageFormData();
+    session.quotedPost = state.quotedPost?.map((k, v) => MapEntry(k, v));
+    session.emojiMap = Map.from(state.emojiMap);
+    return session;
+  }
+
+  EditorSnapshot buildSnapshot({required bool isManual}) {
+    final state = toState(
+      pageLoaded: pageData.success && pageData.formhash.isNotEmpty,
+    );
+    return EditorSnapshot(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      sessionKey: sessionKey,
+      label: pageTitle,
       createdAt: DateTime.now(),
       isManual: isManual,
-      tid: tid,
-      pid: pid,
-      fid: fid,
-      pageData: PageFormDataSnapshot.fromPageFormData(pageData),
-      emojiMap: Map.from(emojiMap),
+      data: EditorDraftData(
+        session: state,
+        baseline: EditorBaselineState(
+          initialTitle: titleCtl.text,
+          initialContent: contentCtl.text,
+          initialPendingAids: contentCtl.pendingAids.toList(),
+          lastSavedTitle: titleCtl.text,
+          lastSavedContent: contentCtl.text,
+          lastSavedPendingAids: contentCtl.pendingAids.toList(),
+        ),
+      ),
     );
   }
 
