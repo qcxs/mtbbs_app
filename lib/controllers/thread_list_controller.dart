@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:mtbbs/models/thread_item.dart';
+import 'package:mtbbs/core/parser/parse_diagnostics.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 
 /// 帖子列表加载状态
@@ -18,6 +19,10 @@ class ThreadListController extends ChangeNotifier {
   String? errorMessage;
   int page = 1;
   int totalPages = 0; // 仅供跳页弹窗显示，不影响翻页
+
+  /// 最近一次加载的解析健康告警（`_health.missing` 非空时有值）。
+  /// 列表页顶部据此显示「页面结构可能变了」（见 `ParseHealthBanner`）。
+  ParseIssue? parseIssue;
 
   /// 内存缓存：page → items
   final Map<int, List<ThreadItem>> _pageCache = {};
@@ -44,6 +49,7 @@ class ThreadListController extends ChangeNotifier {
     try {
       final result = await fetchFn(page: page);
       _throwIfFailed(result);
+      parseIssue = ParseIssue.tryFromResult(result);
       items = _parseItems(result);
       totalPages = result['totalPages'] as int? ?? 0;
       _cachePage(1, items);
@@ -67,6 +73,7 @@ class ThreadListController extends ChangeNotifier {
     try {
       final result = await fetchFn(page: 1);
       _throwIfFailed(result);
+      parseIssue = ParseIssue.tryFromResult(result);
       final newItems = _parseItems(result);
       items = newItems;
       totalPages = result['totalPages'] as int? ?? 0;
@@ -99,6 +106,7 @@ class ThreadListController extends ChangeNotifier {
     try {
       final result = await fetchFn(page: targetPage);
       _throwIfFailed(result);
+      parseIssue = ParseIssue.tryFromResult(result);
       final newItems = _parseItems(result);
 
       // 有无数据都停在此页，无数据时显示空状态（分页器仍在，可翻走）

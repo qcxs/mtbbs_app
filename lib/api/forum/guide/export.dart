@@ -11,5 +11,5 @@ Future<Map<String, dynamic>> getThreadList(
   int page = 1,
 }) async {
   final resp = await http.getThreadList(dio, view: view, page: page);
-  return parseWithLog(resp, parse.parseResponse);
+  return parseWithLog(resp, parse.parseResponse, ruleTarget: 'forum.guide');
 }

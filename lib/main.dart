@@ -9,6 +9,7 @@ import 'package:mtbbs/services/api_service.dart';
 import 'package:mtbbs/services/thread_cache_service.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/core/settings/settings_repository.dart';
+import 'package:mtbbs/core/parser/rules/parser_rule_store.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/providers/history_provider.dart';
 import 'package:mtbbs/providers/read_later_provider.dart';
@@ -209,6 +210,10 @@ void main() async {
 
   final readLater = ReadLaterProvider();
   await readLater.load();
+
+  // 解析规则要在任何网络解析前进入内存：`parseWithLog` 的命中判定是同步的。
+  // 加载失败只按「无规则」运行，不影响内置解析。
+  await ParserRuleStore.instance.load();
 
   final editorHistory = EditorHistoryProvider();
   // 同步编辑器配置到 EditorHistoryProvider

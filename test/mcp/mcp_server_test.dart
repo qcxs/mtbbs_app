@@ -173,15 +173,17 @@ void main() {
       expect(names, contains('codec_text'));
       expect(names, contains('open_app_page'));
 
-      // 只读断言 ①：除页面导航外，每个工具的注解都必须声明 readOnlyHint
+      // 只读断言 ①：除页面导航与解析规则候选外，每个工具都必须声明 readOnlyHint
       final nonReadOnly = {
         for (final tool in tools.tools)
           if (tool.annotations?.readOnlyHint != true) tool.name,
       };
       expect(
         nonReadOnly,
-        {'open_app_page'},
-        reason: '只有页面导航允许声明为非只读（它会切换 App 当前页面）',
+        {'open_app_page', 'propose_parser_rule'},
+        reason:
+            'open_app_page 会切换 App 页面；propose_parser_rule 会写本地候选'
+            '（不提交、不落盘，规则仍须用户在 App 内确认）',
       );
       expect(
         tools.tools

@@ -236,6 +236,7 @@ IconData _groupIcon(McpToolGroup group) => switch (group) {
   McpToolGroup.navigation => Icons.open_in_new,
   McpToolGroup.accountData => Icons.bookmark_border,
   McpToolGroup.localData => Icons.history,
+  McpToolGroup.parserLab => Icons.data_object_outlined,
 };
 
 /// 「能力开关」展开后显示的工具清单（名称 + 描述）

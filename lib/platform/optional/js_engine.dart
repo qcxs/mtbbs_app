@@ -64,4 +64,44 @@ abstract final class JsEngine {
       js?.dispose();
     }
   }
+
+  /// 解析规则脚本的堆上限（字节）。页面 HTML 会作为参数进入 JS，
+  /// 64 MiB 足够容纳字符串与中间结果，同时兼作 OOM 护栏。
+  static const int _parserMemoryLimit = 64 * 1024 * 1024;
+
+  /// 执行一段「解析规则脚本」，返回脚本产出的 JSON 字符串；失败返回 null。
+  ///
+  /// 与 [run] 的区别：脚本是**用户/AI 生成**的，超时放宽到 8 秒；出错只返回
+  /// null（由调用方回退内置解析），**不关闭**能力——脚本写错不该停用整个能力。
+  /// 平台缺实现时才关闭 [AppCapability.scriptParser]。
+  static String? runParserScript(String source, {int timeoutMs = 8000}) {
+    if (!AppCapabilities.isAvailable(AppCapability.scriptParser)) return null;
+    JavascriptRuntime? js;
+    try {
+      js = getJavascriptRuntime(
+        stackSize: _stackSize,
+        timeout: timeoutMs,
+        memoryLimit: _parserMemoryLimit,
+      );
+      final result = js.evaluate(source);
+      if (result.isError) {
+        AppLogger.w('PARSE', '规则脚本执行失败：${result.stringResult}');
+        return null;
+      }
+      return result.stringResult;
+    } on MissingPluginException catch (e) {
+      AppLogger.w('PARSE', '本地 JS 引擎不可用，脚本规则停用: $e');
+      AppCapabilities.disable(AppCapability.scriptParser);
+      return null;
+    } on Error catch (e) {
+      AppLogger.w('PARSE', '本地 JS 引擎不可用，脚本规则停用: $e');
+      AppCapabilities.disable(AppCapability.scriptParser);
+      return null;
+    } catch (e) {
+      AppLogger.w('PARSE', '规则脚本异常: $e');
+      return null;
+    } finally {
+      js?.dispose();
+    }
+  }
 }

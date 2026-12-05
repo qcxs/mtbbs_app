@@ -8,7 +8,7 @@ extension on _ThreadViewPageState {
 
   Widget _buildWideLayout() {
     final cs = Theme.of(context).colorScheme;
-    return Row(
+    final body = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
@@ -28,6 +28,17 @@ extension on _ThreadViewPageState {
         Expanded(flex: 2, child: _buildCommentColumn()),
       ],
     );
+    final issue = _parseIssue;
+    if (issue == null) return body;
+    return Column(
+      children: [
+        ParseHealthBanner(
+          issue: issue,
+          onDismiss: () => _setState(() => _parseIssue = null),
+        ),
+        Expanded(child: body),
+      ],
+    );
   }
 
   Widget _buildNarrowLayout() {
@@ -43,6 +54,13 @@ extension on _ThreadViewPageState {
         controller: _scrollController,
         slivers: [
           if (_isCacheMode) SliverToBoxAdapter(child: _buildCacheBanner()),
+          if (_parseIssue != null)
+            SliverToBoxAdapter(
+              child: ParseHealthBanner(
+                issue: _parseIssue!,
+                onDismiss: () => _setState(() => _parseIssue = null),
+              ),
+            ),
           if (_data!.title.isNotEmpty)
             SliverToBoxAdapter(child: _buildTitleSection()),
           if (_data!.mainPost != null) ...[

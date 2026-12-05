@@ -64,6 +64,7 @@ Map<String, dynamic> _help({
     '数据走用户当前登录态，可见范围与 App 内完全一致'
         '（比如回复可见的帖子，是否能看到内容取决于该账号是否已回复）。',
     '会发请求的工具自动过全局错峰队列：连续大量调用会逐个放行，变慢属正常的防封保护。',
+    '解析实验室（默认关闭）里 AI 只能提交规则候选，规则必须由用户在 App 内确认后才生效。',
   ],
   'scenarios': [
     {
@@ -171,6 +172,21 @@ Map<String, dynamic> _help({
         'list_forum_threads(fid=gid) 读某个圈子的帖子（圈子讨论区就是 fid=gid 的版块）',
         'list_wall_messages(uid) 看某用户留言板（省略 uid = 当前账号）',
       ],
+    },
+    {
+      'task': '网页改版导致解析失效（解析实验室，默认关闭）',
+      'steps': [
+        'list_parser_targets 看可替换目标、生效规则与最近一次解析告警',
+        'get_last_page_capture(target) 取刚失败的真实页面；'
+            '或 fetch_parser_page(target=..., url=站内路径) 重新抓',
+        'test_parser_rule(target, rule=JSON) 反复调整选择器，直到 count>0 且字段正确',
+        'propose_parser_rule(target, rule) 提交候选（只进内存，未生效）',
+        '提示用户到 App「设置 → 开发者选项 → 解析规则」点「应用」',
+      ],
+      'note':
+          'AI 只能提议、不能自动应用；规则是声明式 JSON（不执行代码），'
+          '当前只开放帖子列表契约：forum.forumdisplay / forum.guide / '
+          'forum.search / home.mythread。规则失效时自动回退内置解析。',
     },
   ],
   'conventions': [

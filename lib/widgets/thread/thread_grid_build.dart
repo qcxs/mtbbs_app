@@ -8,7 +8,22 @@ part of 'thread_grid.dart';
 extension on _ThreadGridState {
   Widget _buildPage(BuildContext context) {
     final ctrl = widget.controller;
+    final content = _buildPageContent(context, ctrl);
+    final issue = ctrl.parseIssue;
+    if (issue == null || _issueDismissed) return content;
+    // 解析告警固定占顶部一行：网格 / 空态 / 骨架 / 错误态都能看到
+    return Column(
+      children: [
+        ParseHealthBanner(
+          issue: issue,
+          onDismiss: () => _setState(() => _issueDismissed = true),
+        ),
+        Expanded(child: content),
+      ],
+    );
+  }
 
+  Widget _buildPageContent(BuildContext context, ThreadListController ctrl) {
     if (ctrl.state == LoadState.error) {
       return RefreshIndicator(
         onRefresh: ctrl.refresh,

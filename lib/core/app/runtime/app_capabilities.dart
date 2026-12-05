@@ -21,6 +21,10 @@ enum AppCapability {
   /// 本地 JS 引擎：执行站点挑战脚本（ACW 自解的第一条路径）。
   localJsSolver,
 
+  /// 本地 JS 引擎：执行「脚本解析规则」（声明式规则覆盖不了的复杂页面）。
+  /// 与 [localJsSolver] 共用 `flutter_qjs_next`，但失败语义独立。
+  scriptParser,
+
   /// 打开外部链接（浏览器 / 应用市场）：更新下载与 Release 页。
   openExternalUrl,
 
@@ -93,6 +97,9 @@ abstract final class AppCapabilities {
         return true;
       case AppCapability.localJsSolver:
         // flutter_qjs_next 没有鸿蒙实现；鸿蒙走纯 Dart ACW 算法兜底。
+        return !isOhos;
+      case AppCapability.scriptParser:
+        // 脚本解析规则同样依赖 QuickJS；鸿蒙降级为只支持声明式选择器规则。
         return !isOhos;
       case AppCapability.openExternalUrl:
         // 鸿蒙由社区版 url_launcher 提供；缺失时运行时 disable 并降级为复制链接。

@@ -6,6 +6,10 @@
 
 App 内置一个**只读** MCP 服务端（本机 Streamable HTTP），让 Trae / Claude / Cursor 这类 AI 客户端直接读取论坛内容与 App 信息。默认关闭；工具全部常驻注册，按能力开关放行。
 
+> 「只读」指**论坛数据**没有任何写操作。唯一的例外是「解析实验室」（默认关闭）：
+> 它可以让 AI 抓取页面、试验声明式规则并提交**内存候选**，但规则必须由用户在
+> App「解析规则」里点「应用」才生效，AI 不能自动改变解析行为。
+
 ## 为什么在 App 内起服务
 
 | 方案 | 结论 |
@@ -40,7 +44,7 @@ lib/mcp/
     ├── mcp_tool_definition.dart 工具声明 + 入参读取（McpArgs）
     ├── mcp_payloads.dart        出站数据结构（字段白名单 + 错误翻译）
     ├── mcp_resources.dart       资源与提示词注册
-    └── mcp_tools_{app,forum,saved,editor,user}.dart  各能力分组的工具（user 承载 list_user_threads / list_user_friends / list_user_follows）
+    └── mcp_tools_{app,forum,saved,editor,user,parser}.dart  各能力分组的工具
 ```
 
 设置侧：`lib/pages/settings/models/mcp_settings.dart`（分组声明）、`lib/pages/settings/mcp/mcp_token_dialogs.dart`（令牌创建/详情）、`lib/pages/settings/mcp/mcp_help_sheet.dart`（使用帮助面板：三步接入 + 可复制配置片段 + 排障）。「能力开关」用通用模型 `ExpandableSwitchSetting`（`models/settings_model.dart`）——点按整行展开看该组具体工具名/描述，开关本身负责启停。快捷开关：`lib/widgets/dialog/mcp_quick_dialog.dart`（`showMcpQuickDialog()`，入口见「平台集成」）。
@@ -48,7 +52,7 @@ lib/mcp/
 ## 安全模型（四层，缺一层都不够）
 
 1. **传输层** —— 默认只绑 `127.0.0.1`，`authenticator` 只接受**回环**来源；设置「允许非本机连接」开启后才监听 `0.0.0.0`，并把 DNS-rebinding 的 `Host` 白名单扩为**本机各 IPv4 + 主机名**、`authenticator` 改收非回环来源（见 `McpServerController.allowRemote` / `McpAuthenticator.acceptsRemote`）。无论哪种模式都叠加 SDK 的 DNS rebinding 防护（`Host`/`Origin`）与 **Bearer 令牌**（常量时间比较）；无令牌、错令牌一律 403。令牌可建多个（像 API Key），列表为空时**全部拒绝**（不存在"没令牌就放行"）。开启局域网访问时设置页会二次确认、且无令牌时给出告警。
-2. **身份层** —— 工具默认复用 `ApiService().dio`，即**使用当前站点与当前登录态**，所以需要登录的内容（我的收藏等）能读；但**不提供任何写操作**——没有发帖/回复/点赞/收藏工具。跨站点读取默认开启（公开信息）；换账号视角默认关闭，见下方「跨站点与身份权限」。
+2. **身份层** —— 工具默认复用 `ApiService().dio`，即**使用当前站点与当前登录态**，所以需要登录的内容（我的收藏等）能读；但**不提供任何论坛写操作**——没有发帖/回复/点赞/收藏工具。解析实验室的 `propose_parser_rule` 只写**内存候选**（不落盘、不生效），用户确认后才写入本地规则库。跨站点读取默认开启（公开信息）；换账号视角默认关闭，见下方「跨站点与身份权限」。
 3. **数据层** —— `McpPayloads` 用**字段白名单**组装响应（不是把 parse 结果整体透传），`McpSanitizer` 再兜底剥离 `cookie`/`formhash`/`registerIp`/`qq`/`realName`/写操作 URL，并擦除文本里残留的 `formhash=` 参数。
 4. **审计层** —— 每次调用记一条（工具名 / 成败 / 耗时），设置页可看、可清空。
 
@@ -63,6 +67,7 @@ lib/mcp/
 | App 导航 | 开 | `open_app_page`（打开帖子 / 用户 / 版块 / 搜索 / 导读 / 首页） |
 | 账号相关数据 | **关** | `list_my_favorites`、`list_credit_log`、`list_notifications` |
 | 本地浏览记录 | **关** | `get_browse_history` |
+| 解析实验室 | **关** | `list_parser_targets`、`get_last_page_capture`、`fetch_parser_page`、`test_parser_rule`、`propose_parser_rule`、`list_parser_rules` |
 
 > **`get_thread_detail` 的 `source` 参数**：`auto`（默认，有效缓存优先、未命中再联网）/ `network`（强制最新）/ `cache`（只读缓存，未命中返回 `cacheMiss=true` 且不发请求）。缓存命中时响应带 `source=cache` 与 `cache{kind,stale,cachedPages,totalPages,expiresAt,…}`、`cacheNote`；缓存通常只含访问过的页码，深页缺失时 `auto` 回退联网、`cache` 明确返回缺失页。实现见 `lib/mcp/tools/mcp_tools_forum.dart`，缓存本体见 docs/24。
 >
@@ -81,6 +86,27 @@ lib/mcp/
 > **跨站点 / 换账号视角（`site` / `account`）**：`site` 属公开信息，**默认开启**；`account` 会以其它账号的登录态读取，**默认关闭**，需用户手动开启。关闭时对应入参不出现在 schema 里，硬传会被明确拒绝。
 >
 > **`mobile` 是白名单**（只有少数接口支持移动端，且必定有 PC 保底）：仅 `list_forum_threads` / `list_guide_threads` / `search_forum_threads` / `list_user_threads` / `get_user_profile` 支持；其余工具为 PC-only，传 `mobile` 会返回明确错误（提示改用 `desktop` 或省略），避免"移动模板解析出错数据"被 AI 当成正常结果。白名单由各工具声明 `McpToolDefinition.mobileSupported`（默认 false）、`test/app/browse_mode_test.dart` 锁定。
+
+### 解析实验室（parserLab）
+
+网页改版导致内置解析失效时的 AI 闭环（默认关闭；规则格式见 `docs/29`，本节只讲工具与安全边界）：
+
+| 工具 | 网络 | 作用 |
+|---|---|---|
+| `list_parser_targets` | ✗ | 可替换目标、生效规则、已捕获页面、最近解析告警 |
+| `get_last_page_capture` | ✗ | 取 App 最近一次为该目标抓到的真实 HTML（内存，按目标 + 站点保留最后一份） |
+| `fetch_parser_page` | ✓ | 用当前登录态重抓页面；**只允许当前站点**（同源校验，防 SSRF） |
+| `test_parser_rule` | ✗ | 用规则试解析传入 HTML 或最近捕获，返回条目数/样例/分页/健康告警 |
+| `propose_parser_rule` | ✗ | 校验并提交**内存候选**；有捕获时先试解析，0 条直接拒绝 |
+| `list_parser_rules` | ✗ | 生效规则 + 待确认候选（不含 HTML） |
+
+约束（改动这块务必守住）：
+
+- **AI 只能提议**：候选只进内存、不落盘、不生效；用户在「设置 → 开发者选项 → 解析规则」点「应用」才写入规则库。
+- **捕获只在内存**：`ParserCaptureStore` 每目标 + 站点一份、单页 20 万字符，重启清空；出站前擦除 `formhash` / `sid` / `auth` / `hash` 并截断（上限 6 万）。
+- **同源限制**：`fetch_parser_page` 只允许当前站点 host；跨站点请用户先在 App 内切换。
+- **脚本规则**：`test_parser_rule` / `propose_parser_rule` 接受带 `script` 的规则（QuickJS 沙箱）；无 JS 引擎的平台（鸿蒙）返回 `stage=platform`，提示改用声明式规则。
+- 规则失效（root/items 不命中、HTTP 错误）时自动回退内置解析，并记一条解析诊断。
 
 ### 跨站点与身份权限
 
@@ -105,7 +131,7 @@ lib/mcp/
 - **当前站点换账号不新开罐**：若 `account` 等于当前登录账号，直接沿用全局 Dio；否则用
   `ApiService().scopedDio(...)` 打开该账号独立 Cookie 罐。当前站点的**游客**罐与全局罐目录相同，
   `SessionRegistry.refreshHost` 因此不为当前站点建作用域会话（见 docs/27）。
-- **只读**：MCP 仍然没有任何写操作工具；`open_app_page` 跨站只支持帖子 / 用户 / 搜索页，
+- **论坛数据只读**：没有任何论坛写操作工具（解析实验室只写内存候选，见上）；`open_app_page` 跨站只支持帖子 / 用户 / 搜索页，
   版块、导读、首页会被拒绝（路由器在这些页面上会改送内置浏览器）。
 - **`help` 如实报告权限**：`help` 返回 `permissions{crossSite, accountSwitch}`，
   并说明"未开启时不要反复重试，应提示用户去设置里开启"。
@@ -144,7 +170,7 @@ lib/mcp/
 | `site.cdn` / `darkroom.list` | — | 有意不覆盖：CDN 探测是 App 内部逻辑；小黑屋面向管理，暂不暴露 |
 | `message.pm` / `message.pm.view` | — | **待定**：私信敏感度高，需单独评估后再决定 |
 | `debug.http` | — | **永不覆盖**：可带登录态取任意路径，等于绕过字段白名单与脱敏 |
-| 写操作（`post.*`、`favorite.add/delete`、`score.*`、`wall.post/edit/delete`、`message.pm.send`） | — | **永不覆盖**：MCP 是只读服务，见下方决策 7 |
+| 写操作（`post.*`、`favorite.add/delete`、`score.*`、`wall.post/edit/delete`、`message.pm.send`） | — | **永不覆盖**：论坛数据只读，见下方决策 7 |
 
 > MCP 另有探针没有的"本地能力"：编辑器草稿、本地浏览记录、`help`、`codec_text`、`open_app_page`——说明两者本就各自演化，"逐条对齐"没有意义。
 

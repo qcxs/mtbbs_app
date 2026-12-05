@@ -3,8 +3,10 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mtbbs/controllers/thread_list_controller.dart';
 import 'package:mtbbs/core/app/site/site_scope.dart';
+import 'package:mtbbs/core/parser/parse_diagnostics.dart';
 import 'package:mtbbs/models/thread_item.dart';
 import 'package:mtbbs/models/thread_detail.dart';
+import 'package:mtbbs/widgets/common/parse_health_banner.dart';
 import 'package:mtbbs/widgets/thread/thread_card.dart';
 import 'package:mtbbs/widgets/dialog/page_jump_dialog.dart';
 import 'package:mtbbs/widgets/layout/state_views.dart';
@@ -64,6 +66,8 @@ class _ThreadGridState extends State<ThreadGrid>
   List<ThreadItem>? _lastItems;
   int _lastPage = 1;
   LoadState _lastState = LoadState.initial;
+  ParseIssue? _lastIssue;
+  bool _issueDismissed = false;
 
   @override
   bool get wantKeepAlive => true;
@@ -118,8 +122,12 @@ class _ThreadGridState extends State<ThreadGrid>
     // 刷新后新数据条数可能完全相同，只比条数会漏判 → UI 保留旧内容。
     if (identical(ctrl.items, _lastItems) &&
         ctrl.page == _lastPage &&
-        ctrl.state == _lastState)
+        ctrl.state == _lastState &&
+        identical(ctrl.parseIssue, _lastIssue))
       return;
+    // 新的解析告警 = 新问题，上一次的「忽略」不再适用
+    if (!identical(ctrl.parseIssue, _lastIssue)) _issueDismissed = false;
+    _lastIssue = ctrl.parseIssue;
     _lastItems = ctrl.items;
     _lastPage = ctrl.page;
     _lastState = ctrl.state;
@@ -142,6 +150,11 @@ class _ThreadGridState extends State<ThreadGrid>
     // AutomaticKeepAliveClientMixin 要求 build 调用 super.build 以注册 keep-alive
     super.build(context);
     return _buildPage(context);
+  }
+
+  /// 供 part 扩展使用（扩展无法直接访问受保护的 setState）
+  void _setState(VoidCallback fn) {
+    if (mounted) setState(fn);
   }
 
   // ==================== 响应式列数 ====================

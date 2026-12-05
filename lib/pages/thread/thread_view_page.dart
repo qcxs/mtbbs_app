@@ -31,6 +31,8 @@ import 'package:mtbbs/api/forum/viewthread/viewpid/export.dart' as viewpid_api;
 import 'package:mtbbs/api/home/favorite/export.dart' as favorite_api;
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/core/parser/xml_helper.dart';
+import 'package:mtbbs/core/parser/parse_diagnostics.dart';
+import 'package:mtbbs/widgets/common/parse_health_banner.dart';
 import 'package:mtbbs/models/thread_detail.dart';
 import 'package:mtbbs/models/browse_record.dart';
 import 'package:mtbbs/models/editor_snapshot.dart';
@@ -138,6 +140,9 @@ class _ThreadViewPageState extends State<ThreadViewPage> {
   ThreadViewData? _data;
   bool _loading = true;
   String? _error;
+
+  /// 本次加载的解析健康告警（页面结构可能变了），见 `ParseHealthBanner`
+  ParseIssue? _parseIssue;
 
   // ---- 主帖 ----
   bool _mainPostLoaded = false;

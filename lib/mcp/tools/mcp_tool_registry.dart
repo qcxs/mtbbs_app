@@ -18,6 +18,7 @@ import 'package:mtbbs/mcp/tools/mcp_tools_app.dart';
 import 'package:mtbbs/mcp/tools/mcp_tools_editor.dart';
 import 'package:mtbbs/mcp/tools/mcp_tools_forum.dart';
 import 'package:mtbbs/mcp/tools/mcp_tools_navigation.dart';
+import 'package:mtbbs/mcp/tools/mcp_tools_parser.dart';
 import 'package:mtbbs/mcp/tools/mcp_tools_saved.dart';
 import 'package:mtbbs/mcp/tools/mcp_tools_user.dart';
 import 'package:mtbbs/mcp/tools/mcp_tools_utils.dart';
@@ -142,6 +143,7 @@ class McpToolRegistry {
     ...editorTools(),
     ...utilTools(),
     ...navigationTools(openPage),
+    ...parserLabTools(),
   ];
 
   /// 分组 → 工具数（设置页展示"已开启/全部"用，与账号信息无关）

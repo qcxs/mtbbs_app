@@ -28,6 +28,7 @@ extension on _ThreadViewPageState {
     _setState(() {
       _loading = true;
       _error = null;
+      _parseIssue = null;
       _errorCacheCandidates = const [];
     });
     try {
@@ -54,6 +55,11 @@ extension on _ThreadViewPageState {
       _totalPages = d.totalPages;
       _data = d;
       _liked = d.mainPost?.isLiked ?? false;
+      _parseIssue = ParseIssue.tryFromResult(
+        page1Result,
+        path: '/forum.php?mod=viewthread',
+        host: _session.host,
+      );
 
       final title = d.title.isNotEmpty ? d.title : '帖子${widget.tid}';
 
@@ -118,6 +124,11 @@ extension on _ThreadViewPageState {
       }
       final data = ThreadViewData.fromMap(raw, widget.tid);
       if (!mounted) return false;
+      final issue = ParseIssue.tryFromResult(
+        raw,
+        path: '/forum.php?mod=viewthread',
+        host: _session.host,
+      );
       final oldTotalPages = _totalPages;
       final actualPage = data.currentPage;
       _commentPages[actualPage] = List<PostItem>.from(data.posts);
@@ -143,6 +154,7 @@ extension on _ThreadViewPageState {
             _totalPages = data.totalPages;
             if (_currentPage > _totalPages) _currentPage = _totalPages;
           }
+          _parseIssue = issue;
           _pageLoading = false;
         });
       return true;

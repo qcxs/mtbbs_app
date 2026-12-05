@@ -4,6 +4,9 @@ import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:mtbbs/core/app/runtime/event_bus.dart';
 import 'package:mtbbs/core/app/nav/page_helper.dart';
+import 'package:mtbbs/core/parser/parse_diagnostics.dart';
+import 'package:mtbbs/core/parser/rules/parser_capture.dart';
+import 'package:mtbbs/core/parser/rules/rule_override.dart';
 import 'package:mtbbs/core/parser/thread_parser.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 
@@ -155,12 +158,29 @@ String? apiErrorText(Map<String, dynamic> result) =>
 /// ```dart
 /// parseWithLog(resp, (b, s) => parse.parseResponse(b, s, extra: val));
 /// ```
+///
+/// [ruleTarget]（可选）：声明该调用属于哪个可热替换目标（见
+/// `ParserRuleTargets`）。存在生效规则时先用规则产出**同契约** JSON；
+/// 规则缺失或执行失败则回退 [parseFn]。
 T parseWithLog<T>(
   Response<String> resp,
-  T Function(String body, int statusCode) parseFn,
-) {
+  T Function(String body, int statusCode) parseFn, {
+  String? ruleTarget,
+}) {
   final body = safeDecode(resp);
-  final result = parseFn(body, resp.statusCode ?? 0);
+  // 供 MCP 解析实验室取"刚刚失败的那个真实页面"（不落盘，见 ParserCaptureStore）
+  if (ruleTarget != null) {
+    ParserCaptureStore.instance.record(
+      target: ruleTarget,
+      host: resp.realUri.host,
+      path: resp.requestOptions.path,
+      html: body,
+      statusCode: resp.statusCode ?? 0,
+    );
+  }
+  final result =
+      _applyRuleOverride<T>(resp, body, ruleTarget) ??
+      parseFn(body, resp.statusCode ?? 0);
   // 仅在 result 是 Map<String, dynamic> 时自动输出日志
   if (result is Map<String, dynamic>) {
     final map = result as Map<String, dynamic>;
@@ -169,9 +189,37 @@ T parseWithLog<T>(
     if (map['loginRequired'] == true) {
       EventBus.fire(LoginExpiredEvent());
     }
+    // 解析健康告警 → 诊断记录（界面可展示、可复制给 AI；见 docs/02）
+    final issue = ParseIssue.tryFromResult(
+      map,
+      path: resp.requestOptions.path,
+      host: resp.realUri.host,
+      statusCode: resp.statusCode ?? 0,
+    );
+    if (issue != null) ParseDiagnostics.instance.record(issue);
     _logParseResult(map, resp.requestOptions.path);
   }
   return result;
+}
+
+/// 规则命中时返回同契约结果；未命中/类型不符/执行失败返回 null（回退内置解析）
+T? _applyRuleOverride<T>(
+  Response<String> resp,
+  String body,
+  String? ruleTarget,
+) {
+  if (ruleTarget == null) return null;
+  final applied = tryApplyParserRule(
+    target: ruleTarget,
+    host: resp.realUri.host,
+    origin: resp.realUri.origin,
+    body: body,
+    statusCode: resp.statusCode ?? 0,
+  );
+  if (applied == null) return null;
+  if (applied is T) return applied as T;
+  AppLogger.w('PARSE', '规则产物类型与 $T 不符，回退内置解析');
+  return null;
 }
 
 /// 输出解析结果日志
@@ -184,7 +232,7 @@ void _logParseResult(Map<String, dynamic> result, String path) {
   // 摘要：完整 JSON，列表/Map 缩略为 "[N items]" / "{N entries}"
   final summary = <String, dynamic>{};
   for (final entry in result.entries) {
-    if (entry.key == '_health') continue; // 健康自检单独输出，见下
+    if (entry.key == '_health' || entry.key == '_rule') continue;
     final v = entry.value;
     if (v is List) {
       summary[entry.key] = '[${v.length} items]';

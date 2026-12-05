@@ -65,4 +65,31 @@ void main() {
       expect(c.page, 1); // 回退，不是停在请求失败的页
     });
   });
+
+  group('解析健康告警冒泡', () {
+    test('_health.missing 非空 → parseIssue 有值；恢复后清空', () async {
+      var broken = true;
+      final c = ThreadListController(
+        fetchFn: ({required page}) async => {
+          'success': true,
+          'threads': <dynamic>[],
+          '_health': broken
+              ? {
+                  'parser': 'NoParser',
+                  'missing': ['列表容器存在但未解析出帖子'],
+                }
+              : {'parser': 'comiis_card', 'missing': <String>[]},
+        },
+      );
+
+      await c.loadInitial();
+      expect(c.parseIssue, isNotNull);
+      expect(c.parseIssue!.isNoParser, isTrue);
+      expect(c.parseIssue!.missing, isNotEmpty);
+
+      broken = false;
+      await c.refresh();
+      expect(c.parseIssue, isNull, reason: '恢复正常后告警不应残留');
+    });
+  });
 }

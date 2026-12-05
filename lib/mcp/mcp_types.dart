@@ -45,6 +45,13 @@ enum McpToolGroup {
     label: '本地浏览记录',
     description: 'App 内保存的浏览历史',
     defaultEnabled: false,
+  ),
+  parserLab(
+    id: 'parser_lab',
+    label: '解析实验室',
+    description:
+        '抓取页面 HTML、试验声明式解析规则、提交候选（规则生效需用户在 App 内确认）',
+    defaultEnabled: false,
   );
 
   const McpToolGroup({

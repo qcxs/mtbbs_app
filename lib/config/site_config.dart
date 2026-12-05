@@ -1,3 +1,4 @@
+import 'package:mtbbs/config/site_profile.dart';
 import 'package:mtbbs/core/app/runtime/default_config.dart';
 
 /// 站点正文字数上限的默认值（Discuz 默认 65535）。编辑器 / 留言板共用；
@@ -110,13 +111,10 @@ class Site {
     if (effectiveCharset != 'utf-8') 'charset': effectiveCharset,
   };
 
-  /// 旧版持久化数据没有 `charset` 字段：按 host 兜底，避免升级后 52pojie
+  /// 旧版持久化数据没有 `charset` 字段：按站点画像兜底，避免升级后 52pojie
   /// 仍然用 UTF-8 发搜索词。
-  static String _legacyCharsetFor(String baseUrl) {
-    final host = Uri.tryParse(baseUrl)?.host.toLowerCase() ?? '';
-    if (host == '52pojie.cn' || host.endsWith('.52pojie.cn')) return 'gbk';
-    return 'utf-8';
-  }
+  static String _legacyCharsetFor(String baseUrl) =>
+      SiteProfiles.legacyCharsetFor(Uri.tryParse(baseUrl)?.host ?? '');
 
   factory Site.fromJson(Map<String, dynamic> json) => Site(
     name: json['name']?.toString() ?? '',
