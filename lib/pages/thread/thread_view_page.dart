@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:html/parser.dart' as htmlParser;
 import 'package:dio/dio.dart';
 import 'package:mtbbs/widgets/common/page_actions.dart';
+import 'package:mtbbs/widgets/common/action_bar/action_spec.dart';
 import 'package:mtbbs/core/app/site/site_session.dart';
 import 'package:mtbbs/core/app/site/site_scope.dart';
 import 'package:mtbbs/core/app/site/session_registry.dart';
@@ -345,6 +346,11 @@ class _ThreadViewPageState extends State<ThreadViewPage> {
         context.select<SettingsProvider, bool>((s) => s.threadWideVertical);
     // 是否上下排布（窄屏天然上下；宽屏由设置/临时切换决定）
     final isVertical = !isWide || wideVertical;
+    // 顶栏动作条用：上一篇/下一篇的边界，以及「稍后再看」当前状态
+    final tidNum = int.tryParse(widget.tid);
+    final inReadLater = context
+        .read<ReadLaterProvider>()
+        .contains('${_session.host}:thread:${widget.tid}');
     final page = Scaffold(
       appBar: AppBar(
         title: GestureDetector(
@@ -395,163 +401,78 @@ class _ThreadViewPageState extends State<ThreadViewPage> {
           ),
           PageActions(
             url: _threadUrl,
+            group: ContentPageGroup.thread,
             onRefresh: _isCacheMode ? _loadCacheInitial : () => _loadInitial(),
             loading: _loading,
             copyLabel: '复制帖子链接',
-            extraItems: () {
-              if (_isCacheMode) {
-                return <PopupMenuEntry<String>>[
-                  const PopupMenuItem<String>(
-                    value: 'switch_version',
-                    child: Row(
-                      children: [
-                        Icon(Icons.layers_outlined, size: 18),
-                        SizedBox(width: 8),
-                        Text('切换版本'),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuDivider(),
-                  const PopupMenuItem<String>(
-                    value: 'reload_latest',
-                    child: Row(
-                      children: [
-                        Icon(Icons.refresh_rounded, size: 18),
-                        SizedBox(width: 8),
-                        Text('重新加载最新'),
-                      ],
-                    ),
-                  ),
-                ];
-              }
-              final tidNum = int.tryParse(widget.tid);
-              final inReadLater = context
-                  .read<ReadLaterProvider>()
-                  .contains('${_session.host}:thread:${widget.tid}');
-              return <PopupMenuEntry<String>>[
-                PopupMenuItem<String>(
-                  value: 'read_later',
-                  enabled: _data != null,
-                  child: Row(
-                    children: [
-                      Icon(
-                        inReadLater
-                            ? Icons.bookmark_added_outlined
-                            : Icons.bookmark_add_outlined,
-                        size: 18,
-                        color: _data != null
-                            ? null
-                            : Theme.of(context).disabledColor,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(inReadLater ? '移出稍后再看' : '稍后再看'),
-                    ],
-                  ),
+            actions: [
+              if (_isCacheMode) ...[
+                ActionSpec(
+                  id: 'switch_version',
+                  label: '切换版本',
+                  icon: Icons.layers_outlined,
+                  onTap: (_) => _switchCachedVersion(),
                 ),
-                PopupMenuItem<String>(
-                  value: 'view_cache',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.history, size: 18),
-                      const SizedBox(width: 8),
-                      const Text('查看历史缓存'),
-                    ],
-                  ),
+                ActionSpec(
+                  id: 'reload_latest',
+                  label: '重新加载最新',
+                  icon: Icons.refresh_rounded,
+                  onTap: (_) => _reloadLatestFromCache(),
                 ),
-                PopupMenuItem<String>(
-                  value: 'save_offline',
-                  enabled: _data?.mainPost != null,
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.download_outlined,
-                        size: 18,
-                        color: _data?.mainPost != null
-                            ? null
-                            : Theme.of(context).disabledColor,
-                      ),
-                      const SizedBox(width: 8),
-                      const Text('保存离线副本'),
-                    ],
-                  ),
+              ] else ...[
+                ActionSpec(
+                  id: 'read_later',
+                  label: '稍后再看',
+                  icon: Icons.bookmark_add_outlined,
+                  labelBuilder: (_) =>
+                      inReadLater ? '移出稍后再看' : '稍后再看',
+                  iconBuilder: (_) => inReadLater
+                      ? Icons.bookmark_added_outlined
+                      : Icons.bookmark_add_outlined,
+                  enabled: (_) => _data != null,
+                  onTap: (_) => _toggleReadLater(),
                 ),
-                const PopupMenuItem<String>(
-                  value: 'codec_tool',
-                  child: Row(
-                    children: [
-                      Icon(Icons.code, size: 18),
-                      SizedBox(width: 8),
-                      Text('编解码工具'),
-                    ],
-                  ),
+                ActionSpec(
+                  id: 'view_cache',
+                  label: '查看历史缓存',
+                  icon: Icons.history,
+                  onTap: (_) => _handleViewCached(),
+                ),
+                ActionSpec(
+                  id: 'save_offline',
+                  label: '保存离线副本',
+                  icon: Icons.download_outlined,
+                  enabled: (_) => _data?.mainPost != null,
+                  onTap: (_) => _handleSaveOffline(),
+                ),
+                ActionSpec(
+                  id: 'codec_tool',
+                  label: '编解码工具',
+                  icon: Icons.code,
+                  onTap: (ctx) => ctx.push('/tools/codec'),
                 ),
                 if (tidNum != null) ...[
-                  const PopupMenuDivider(),
-                  PopupMenuItem<String>(
-                    value: 'prev_thread',
-                    enabled: tidNum > 1,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.chevron_left,
-                          size: 18,
-                          color: tidNum > 1
-                              ? null
-                              : Theme.of(context).disabledColor,
-                        ),
-                        const SizedBox(width: 8),
-                        const Text('上一篇'),
-                      ],
-                    ),
+                  ActionSpec(
+                    id: 'prev_thread',
+                    label: '上一篇',
+                    icon: Icons.chevron_left,
+                    enabled: (_) => tidNum > 1,
+                    onTap: (_) {
+                      if (tidNum > 1) {
+                        GoRouter.of(context).replace('/thread/${tidNum - 1}');
+                      }
+                    },
                   ),
-                  PopupMenuItem<String>(
-                    value: 'next_thread',
-                    child: Row(
-                      children: [
-                        const Icon(Icons.chevron_right, size: 18),
-                        const SizedBox(width: 8),
-                        const Text('下一篇'),
-                      ],
-                    ),
+                  ActionSpec(
+                    id: 'next_thread',
+                    label: '下一篇',
+                    icon: Icons.chevron_right,
+                    onTap: (_) =>
+                        GoRouter.of(context).replace('/thread/${tidNum + 1}'),
                   ),
                 ],
-              ];
-            }(),
-            onExtraSelected: (action) {
-              if (_isCacheMode) {
-                switch (action) {
-                  case 'switch_version':
-                    _switchCachedVersion();
-                  case 'reload_latest':
-                    _reloadLatestFromCache();
-                }
-                return;
-              }
-              switch (action) {
-                case 'read_later':
-                  _toggleReadLater();
-                  return;
-                case 'view_cache':
-                  _handleViewCached();
-                  return;
-                case 'save_offline':
-                  _handleSaveOffline();
-                  return;
-                case 'codec_tool':
-                  context.push('/tools/codec');
-                  return;
-              }
-              final tidNum = int.tryParse(widget.tid);
-              if (tidNum == null) return;
-              switch (action) {
-                case 'prev_thread':
-                  if (tidNum > 1) {
-                    GoRouter.of(context).replace('/thread/${tidNum - 1}');
-                  }
-                case 'next_thread':
-                  GoRouter.of(context).replace('/thread/${tidNum + 1}');
-              }
-            },
+              ],
+            ],
           ),
         ],
       ),

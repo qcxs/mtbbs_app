@@ -333,23 +333,18 @@ class _WallPageState extends State<WallPage> {
             onRefresh: _loading ? null : _refresh,
             loading: _loading,
             copyLabel: '复制留言板链接',
-            extraItems: [
-              readLaterMenuItem(
-                inReadLater: isPageInReadLater(context, routePath),
-              ),
-            ],
-            onExtraSelected: (action) async {
-              if (action != 'read_later') return;
-              await togglePageReadLater(
-                context,
+            actions: [
+              pageReadLaterAction(
                 routePath: routePath,
                 title: _title,
                 url: _pageUrl,
                 subtitle: '留言板',
-                page: _page,
-              );
-              if (mounted) setState(() {});
-            },
+                page: () => _page,
+                onToggled: () {
+                  if (mounted) setState(() {});
+                },
+              ),
+            ],
           ),
         ],
       ),

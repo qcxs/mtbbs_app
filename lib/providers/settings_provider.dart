@@ -121,6 +121,10 @@ class SettingsProvider extends ChangeNotifier {
   /// 工具栏项配置（全局，只排序+显隐）
   List<ManagedItem> _toolbarItems = defaultToolbarItems();
 
+  /// 顶栏动作条配置：槽位 key → 动作顺序/显隐（见 `ActionSlot`）
+  Map<String, List<ManagedItem>> _actionSlots =
+      settings_defaults.defaultActionSlots();
+
   /// 工具栏快捷键（与 toolbarItems 分离持久化，key = item id）
   Map<String, String> _toolbarShortcuts = defaultToolbarShortcuts();
 
@@ -256,6 +260,46 @@ class SettingsProvider extends ChangeNotifier {
   bool get editorStartupCheck => _editorStartupCheck;
 
   List<ManagedItem> get toolbarItems => List.unmodifiable(_toolbarItems);
+
+  /// 指定槽位的动作条配置（顺序 + 显隐）；未知槽位返回空列表
+  List<ManagedItem> actionBarItems(String slot) =>
+      List.unmodifiable(_actionSlots[slot] ?? const <ManagedItem>[]);
+
+  /// 按分组读取（如 `contentPage` + `thread`）：
+  /// - 分组已独立配置 → 用覆盖值；
+  /// - 未配置 → **继承**：以该组默认顺序为准（含通用项与专属动作），
+  ///   但对通用槽位里也存在的动作，沿用通用的显隐 / "允许外露"覆盖。
+  ///   通用槽位里新增、而组默认没列的动作追加到末尾。
+  List<ManagedItem> actionBarItemsFor(String slot, {String? group}) {
+    if (group == null) return actionBarItems(slot);
+    final override = _actionSlots['$slot@$group'];
+    if (override != null) return List.unmodifiable(override);
+    final base = actionBarItems(slot);
+    final groupDefaults =
+        settings_defaults.contentPageGroupDefaults()[group] ??
+        const <ManagedItem>[];
+    if (groupDefaults.isEmpty) return base;
+    final baseById = {for (final item in base) item.id: item};
+    final result = <ManagedItem>[];
+    final used = <String>{};
+    for (final def in groupDefaults) {
+      final common = baseById[def.id];
+      result.add(
+        common == null
+            ? def
+            : def.copyWith(visible: common.visible, data: common.data),
+      );
+      used.add(def.id);
+    }
+    for (final item in base) {
+      if (!used.contains(item.id)) result.add(item);
+    }
+    return List.unmodifiable(result);
+  }
+
+  /// 该分组是否已被单独配置（false = 跟随基础槽位）
+  bool hasActionBarGroup(String slot, String group) =>
+      _actionSlots.containsKey('$slot@$group');
 
   String shortcut(String action) =>
       _shortcuts[action] ?? ShortcutHelper.defaults[action] ?? '';

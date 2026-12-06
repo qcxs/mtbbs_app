@@ -13,6 +13,20 @@ import 'package:mtbbs/core/utils/logger.dart';
 /// 从 Dio Response 中安全解码响应体
 String safeDecode(Response<String> resp) => resp.data ?? '';
 
+/// 响应的**最终地址**（保证是绝对 URI）
+///
+/// `Response.realUri` 直接取 `redirects.last.location`，而 Discuz 的 302 常返回
+/// **相对** Location（如 `search.php?mod=forum&searchid=346&…`）：此时取不到
+/// scheme，`.origin` 会抛 `Bad state: Cannot use origin without a scheme`，
+/// `.host` 也会是空串（规则 host 匹配、解析诊断归属全失效）。
+/// 凡是需要 host / origin / 完整地址，一律用它，不要直接用 `realUri`。
+Uri finalUri(Response<dynamic> resp) {
+  final real = resp.realUri;
+  if (real.hasScheme) return real;
+  final base = resp.requestOptions.uri;
+  return base.hasScheme ? base.resolveUri(real) : real;
+}
+
 /// 帖子列表页解析（版块列表 / 导读共用）。
 ///
 /// 从完整 HTML 页面中提取帖子列表与分页，复用 thread_parser 解析帖子列表。
@@ -172,7 +186,7 @@ T parseWithLog<T>(
   if (ruleTarget != null) {
     ParserCaptureStore.instance.record(
       target: ruleTarget,
-      host: resp.realUri.host,
+      host: finalUri(resp).host,
       path: resp.requestOptions.path,
       html: body,
       statusCode: resp.statusCode ?? 0,
@@ -193,7 +207,7 @@ T parseWithLog<T>(
     final issue = ParseIssue.tryFromResult(
       map,
       path: resp.requestOptions.path,
-      host: resp.realUri.host,
+      host: finalUri(resp).host,
       statusCode: resp.statusCode ?? 0,
     );
     if (issue != null) ParseDiagnostics.instance.record(issue);
@@ -209,10 +223,11 @@ T? _applyRuleOverride<T>(
   String? ruleTarget,
 ) {
   if (ruleTarget == null) return null;
+  final uri = finalUri(resp);
   final applied = tryApplyParserRule(
     target: ruleTarget,
-    host: resp.realUri.host,
-    origin: resp.realUri.origin,
+    host: uri.host,
+    origin: uri.origin,
     body: body,
     statusCode: resp.statusCode ?? 0,
   );

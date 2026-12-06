@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mtbbs/config/nav_config.dart';
 import 'package:mtbbs/core/app/assets/avatar_url.dart';
 import 'package:mtbbs/pages/settings/site/default_tab_dialog.dart';
@@ -34,6 +37,16 @@ List<SettingsModel> displaySettings() => [
     icon: Icons.tab,
     subtitleBuilder: (s) => _tabNameFor(s.defaultTabIndex),
     onTap: (ctx, s) => DefaultTabDialog.show(ctx, s),
+  ),
+  // 各顶栏动作的统一入口（独立页面）：帖子 / 个人空间 / 其它内容页 / 编辑器 /
+  // 浏览器 / 消息页 / 标题栏（仅 Windows）。页面内可排序、显隐、预览。
+  NormalSetting(
+    title: '页面操作按钮',
+    icon: Icons.more_horiz,
+    subtitle: Platform.isWindows
+        ? '标题栏 / 帖子 / 个人空间 / 编辑器 / 浏览器 / 消息页：分别配置并可预览'
+        : '帖子 / 个人空间 / 编辑器 / 浏览器 / 消息页：分别配置并可预览',
+    onTap: (ctx, s) => ctx.push('/settings/actions'),
   ),
   SwitchSetting(
     title: '返回键双击退出',

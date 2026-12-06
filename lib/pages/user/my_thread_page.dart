@@ -132,23 +132,18 @@ class _MyThreadPageState extends State<MyThreadPage> {
             url: url,
             onRefresh: () => _controller.refresh(),
             copyLabel: '复制帖子列表链接',
-            extraItems: [
-              readLaterMenuItem(
-                inReadLater: isPageInReadLater(context, routePath),
-              ),
-            ],
-            onExtraSelected: (action) async {
-              if (action != 'read_later') return;
-              await togglePageReadLater(
-                context,
+            actions: [
+              pageReadLaterAction(
                 routePath: routePath,
                 title: _title,
                 url: url,
                 subtitle: widget.type == 'reply' ? '最近回复' : '我的帖子',
-                page: _controller.page,
-              );
-              if (mounted) setState(() {});
-            },
+                page: () => _controller.page,
+                onToggled: () {
+                  if (mounted) setState(() {});
+                },
+              ),
+            ],
           ),
         ],
       ),

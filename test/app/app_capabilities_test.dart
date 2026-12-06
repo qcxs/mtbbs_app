@@ -15,8 +15,15 @@ void main() {
         Platform.operatingSystem == 'ohos';
     expect(AppCapabilities.isOhos, isOhos);
 
+    final isMobile = Platform.isAndroid || Platform.isIOS;
+    // 相册路径只在 Android/iOS 启用（鸿蒙待系统 API 可用后再打开）
+    expect(
+      AppCapabilities.isAvailable(AppCapability.saveToGallery),
+      isMobile,
+    );
+
     for (final capability in AppCapability.values) {
-      if (capability == AppCapability.localJsSolver && isOhos) continue;
+      if (capability == AppCapability.saveToGallery) continue;
       expect(
         AppCapabilities.isAvailable(capability),
         isTrue,
@@ -25,15 +32,11 @@ void main() {
     }
   });
 
-  test('鸿蒙默认关闭 JS 引擎，ACW 走纯 Dart 兜底', () {
-    // 直接验证策略函数的鸿蒙分支：通过测试覆盖把 isOhos 的结果映射到能力表。
-    // isOhos 由运行平台决定，这里只断言“若为鸿蒙，则 localJsSolver 关闭”。
-    if (AppCapabilities.isOhos) {
-      expect(
-        AppCapabilities.isAvailable(AppCapability.localJsSolver),
-        isFalse,
-      );
-    }
+  test('JS 引擎与脚本解析默认全平台启用', () {
+    // 鸿蒙的 QuickJS 实现在下游独立仓库 fork 里（flutter_qjs_next + ohos 原生构建），
+    // 因此这里不再按平台关闭。
+    expect(AppCapabilities.isAvailable(AppCapability.localJsSolver), isTrue);
+    expect(AppCapabilities.isAvailable(AppCapability.scriptParser), isTrue);
   });
 
   test('运行时失败可关闭单个能力', () {

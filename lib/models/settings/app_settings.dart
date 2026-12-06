@@ -23,6 +23,7 @@ class AppSettings {
   final ShareSettings share;
   final HistorySettings history;
   final AdvancedSettings advanced;
+  final ActionSettings actions;
 
   const AppSettings({
     this.schemaVersion = 1,
@@ -36,6 +37,7 @@ class AppSettings {
     required this.share,
     required this.history,
     required this.advanced,
+    required this.actions,
   });
 
   static AppSettings defaults() => AppSettings(
@@ -48,6 +50,7 @@ class AppSettings {
     share: ShareSettings.defaults(),
     history: HistorySettings.defaults(),
     advanced: AdvancedSettings.defaults(),
+    actions: ActionSettings.defaults(),
   );
 
   Map<String, dynamic> toMap() => {
@@ -62,11 +65,27 @@ class AppSettings {
     'share': share.toMap(),
     'history': history.toMap(),
     'advanced': advanced.toMap(),
+    'actions': actions.toMap(),
   };
 
   factory AppSettings.fromMap(Map<String, dynamic> map) {
     Map<String, dynamic> sub(String key) =>
         (map[key] as Map?)?.cast<String, dynamic>() ?? const {};
+
+    // 旧版本把标题栏按钮存在 `window.titleBarItems`（WindowSettings），
+    // 现在统一到 `actions.slots.titleBar`：老文档在这里迁移一次，用户
+    // 已排好的顺序/显隐不会丢。
+    final actionsMap = Map<String, dynamic>.from(sub('actions'));
+    final legacyTitleBar = sub('window')['titleBarItems'];
+    final rawSlots = actionsMap['slots'];
+    if (legacyTitleBar is List &&
+        (rawSlots is! Map || !rawSlots.containsKey('titleBar'))) {
+      actionsMap['slots'] = {
+        if (rawSlots is Map) ...rawSlots.cast<String, dynamic>(),
+        'titleBar': legacyTitleBar,
+      };
+    }
+
     return AppSettings(
       schemaVersion: (map['schemaVersion'] as num?)?.toInt() ?? 1,
       currentSiteHost: map['currentSiteHost']?.toString() ?? '',
@@ -79,7 +98,63 @@ class AppSettings {
       share: ShareSettings.fromMap(sub('share')),
       history: HistorySettings.fromMap(sub('history')),
       advanced: AdvancedSettings.fromMap(sub('advanced')),
+      actions: ActionSettings.fromMap(actionsMap),
     );
+  }
+}
+
+/// 动作条配置（槽位 key → 动作顺序/显隐）
+///
+/// 只描述「哪些 id、什么顺序、显示与否」；动作本身（图标/点击/可用性）在
+/// `widgets/common/action_bar/action_spec.dart` 与各页面声明处（models 不依赖 UI）。
+class ActionSettings {
+  final Map<String, List<ManagedItem>> slots;
+
+  const ActionSettings({required this.slots});
+
+  factory ActionSettings.defaults() => ActionSettings(slots: defaultActionSlots());
+
+  Map<String, dynamic> toMap() => {
+    'slots': {
+      for (final entry in slots.entries)
+        entry.key: entry.value.map((e) => e.toJson()).toList(),
+    },
+  };
+
+  /// 容错：丢掉不认识的 id、补齐默认项；**分组槽位只在已存在时自愈**
+  /// （不存在 = 继承通用 `contentPage`，加载时不要凭空创建）。
+  factory ActionSettings.fromMap(Map<String, dynamic> map) {
+    final slots = <String, List<ManagedItem>>{};
+    final rawSlots = map['slots'];
+    if (rawSlots is Map) {
+      for (final entry in rawSlots.entries) {
+        final raw = entry.value;
+        if (raw is! List) continue;
+        final items = raw
+            .whereType<Map>()
+            .map((e) => ManagedItem.fromJson(e.cast<String, dynamic>()))
+            .where((e) => e.id.isNotEmpty)
+            .toList();
+        if (items.isNotEmpty) slots[entry.key.toString()] = items;
+      }
+    }
+    for (final key in slots.keys.toList()) {
+      final allowed = actionSlotAllowedIds(key);
+      final defaults = actionSlotDefaults(key);
+      final items = slots[key]!;
+      if (allowed != null) items.removeWhere((e) => !allowed.contains(e.id));
+      if (defaults != null) {
+        final ids = items.map((e) => e.id).toSet();
+        for (final def in defaults) {
+          if (!ids.contains(def.id)) items.add(def);
+        }
+      }
+    }
+    // 基础槽位必须存在；分组槽位按需继承通用
+    for (final entry in defaultActionSlots().entries) {
+      slots.putIfAbsent(entry.key, () => entry.value);
+    }
+    return ActionSettings(slots: slots);
   }
 }
 

@@ -127,6 +127,8 @@ extension SettingsPersistence on SettingsProvider {
     _skippedUpdateVersion = a.advanced.skippedUpdateVersion;
     _lastUpdateCheckAt = a.advanced.lastUpdateCheckAt;
     _developerMode = a.advanced.developerMode;
+
+    _actionSlots = a.actions.slots;
   }
 
   AppSettings _buildAppSettings() => AppSettings(
@@ -204,6 +206,7 @@ extension SettingsPersistence on SettingsProvider {
       lastUpdateCheckAt: _lastUpdateCheckAt,
       developerMode: _developerMode,
     ),
+    actions: ActionSettings(slots: _actionSlots),
   );
 
   Future<void> _persistApp() => _settings.setApp(_buildAppSettings());

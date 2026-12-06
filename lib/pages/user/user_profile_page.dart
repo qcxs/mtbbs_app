@@ -23,6 +23,7 @@ import 'package:mtbbs/models/read_later_item.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:mtbbs/widgets/common/pie_chart.dart';
 import 'package:mtbbs/widgets/common/page_actions.dart';
+import 'package:mtbbs/widgets/common/action_bar/action_spec.dart';
 import 'package:mtbbs/widgets/bbcode/post_html_widget.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/widgets/dialog/confirm_dialog.dart';
@@ -215,23 +216,6 @@ class _UserProfilePageState extends State<UserProfilePage> {
     const SizedBox(height: 24),
   ];
 
-  /// 数据源菜单行：图标 + 文案 + 勾选
-  Widget _sourceMenuRow({
-    required IconData icon,
-    required String label,
-    required bool selected,
-  }) {
-    return Row(
-      children: [
-        Icon(icon, size: 18),
-        const SizedBox(width: 8),
-        Text(label),
-        const Spacer(),
-        if (selected) const Icon(Icons.check, size: 16),
-      ],
-    );
-  }
-
   /// 设置本页数据源并重新加载（'' = 跟随浏览模式 / 'mobile' / 'desktop'）
   String get _spaceSource =>
       SettingsRepository.instance.site(_session.host).content.spaceSource;
@@ -263,122 +247,71 @@ class _UserProfilePageState extends State<UserProfilePage> {
         elevation: 0.5,
         actions: [
           PageActions(
+            group: ContentPageGroup.profile,
             url:
                 '${_session.baseUrl}/home.php?mod=space&uid=${widget.uid}&do=profile&from=space',
             onRefresh: _load,
             loading: _loading,
             copyLabel: '复制个人主页链接',
-            extraItems: [
-              PopupMenuItem<String>(
-                value: 'read_later',
-                child: Row(
-                  children: [
-                    Icon(
-                      _inReadLater
-                          ? Icons.bookmark_added_outlined
-                          : Icons.bookmark_add_outlined,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(_inReadLater ? '移出稍后再看' : '稍后再看'),
-                  ],
-                ),
+            actions: [
+              ActionSpec(
+                id: 'read_later',
+                label: '稍后再看',
+                icon: Icons.bookmark_add_outlined,
+                labelBuilder: (_) => _inReadLater ? '移出稍后再看' : '稍后再看',
+                iconBuilder: (_) => _inReadLater
+                    ? Icons.bookmark_added_outlined
+                    : Icons.bookmark_add_outlined,
+                onTap: (_) => _toggleReadLater(),
               ),
-              const PopupMenuDivider(),
               // 生成分享图（与帖子/评论同一套：预览 → 截图保存）
-              if (AppCapabilities.isAvailable(AppCapability.saveImage)) ...[
-                PopupMenuItem<String>(
-                  value: 'save_image',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.save_alt, size: 18),
-                      const SizedBox(width: 8),
-                      const Text('生成图片'),
-                    ],
-                  ),
+              if (AppCapabilities.isAvailable(AppCapability.saveImage))
+                ActionSpec(
+                  id: 'save_image',
+                  label: '生成图片',
+                  icon: Icons.save_alt,
+                  onTap: (_) => _shareImage(),
                 ),
-                const PopupMenuDivider(),
-              ],
               // 本页数据源（仅个人空间生效）：移动版社交数据全，桌面版资料更全
-              PopupMenuItem<String>(
-                value: 'src_follow',
-                child: _sourceMenuRow(
-                  icon: Icons.sync,
-                  label: '跟随浏览模式',
-                  selected: _spaceSource.isEmpty,
-                ),
+              ActionSpec(
+                id: 'src_follow',
+                label: '跟随浏览模式',
+                icon: Icons.sync,
+                selected: (_) => _spaceSource.isEmpty,
+                onTap: (_) => _setSpaceSource(''),
               ),
-              PopupMenuItem<String>(
-                value: 'src_mobile',
-                child: _sourceMenuRow(
-                  icon: Icons.smartphone_outlined,
-                  label: '移动版',
-                  selected: _spaceSource == 'mobile',
-                ),
+              ActionSpec(
+                id: 'src_mobile',
+                label: '移动版',
+                icon: Icons.smartphone_outlined,
+                selected: (_) => _spaceSource == 'mobile',
+                onTap: (_) => _setSpaceSource('mobile'),
               ),
-              PopupMenuItem<String>(
-                value: 'src_desktop',
-                child: _sourceMenuRow(
-                  icon: Icons.desktop_windows_outlined,
-                  label: '桌面版',
-                  selected: _spaceSource == 'desktop',
-                ),
+              ActionSpec(
+                id: 'src_desktop',
+                label: '桌面版',
+                icon: Icons.desktop_windows_outlined,
+                selected: (_) => _spaceSource == 'desktop',
+                onTap: (_) => _setSpaceSource('desktop'),
               ),
               if (uidNum != null) ...[
-                const PopupMenuDivider(),
-                PopupMenuItem<String>(
-                  value: 'prev_user',
-                  enabled: uidNum > 1,
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.chevron_left,
-                        size: 18,
-                        color: uidNum > 1
-                            ? null
-                            : Theme.of(context).disabledColor,
-                      ),
-                      const SizedBox(width: 8),
-                      const Text('上一个用户'),
-                    ],
-                  ),
+                ActionSpec(
+                  id: 'prev_user',
+                  label: '上一个用户',
+                  icon: Icons.chevron_left,
+                  enabled: (_) => uidNum > 1,
+                  onTap: (_) {
+                    if (uidNum > 1) _navigateToUid(uidNum - 1);
+                  },
                 ),
-                PopupMenuItem<String>(
-                  value: 'next_user',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.chevron_right, size: 18),
-                      const SizedBox(width: 8),
-                      const Text('下一个用户'),
-                    ],
-                  ),
+                ActionSpec(
+                  id: 'next_user',
+                  label: '下一个用户',
+                  icon: Icons.chevron_right,
+                  onTap: (_) => _navigateToUid(uidNum + 1),
                 ),
               ],
             ],
-            onExtraSelected: (action) {
-              switch (action) {
-                case 'read_later':
-                  _toggleReadLater();
-                case 'save_image':
-                  _shareImage();
-                case 'src_follow':
-                  _setSpaceSource('');
-                case 'src_mobile':
-                  _setSpaceSource('mobile');
-                case 'src_desktop':
-                  _setSpaceSource('desktop');
-                case 'prev_user':
-                  if (uidNum != null && uidNum > 1) {
-                    _navigateToUid(uidNum - 1);
-                  }
-                case 'next_user':
-                  if (uidNum != null) {
-                    _navigateToUid(uidNum + 1);
-                  }
-                case 'credit_analysis':
-                  _showCreditDialog();
-              }
-            },
           ),
         ],
       ),

@@ -179,23 +179,18 @@ class _FollowPageState extends State<FollowPage> {
             onRefresh: _onRefresh,
             loading: _isLoading,
             copyLabel: '复制${widget.isFollowing ? '关注' : '粉丝'}链接',
-            extraItems: [
-              readLaterMenuItem(
-                inReadLater: isPageInReadLater(context, routePath),
-              ),
-            ],
-            onExtraSelected: (action) async {
-              if (action != 'read_later') return;
-              await togglePageReadLater(
-                context,
+            actions: [
+              pageReadLaterAction(
                 routePath: routePath,
                 title: pageTitle,
                 url: url,
                 subtitle: _title,
-                page: _page,
-              );
-              if (mounted) setState(() {});
-            },
+                page: () => _page,
+                onToggled: () {
+                  if (mounted) setState(() {});
+                },
+              ),
+            ],
           ),
         ],
       ),

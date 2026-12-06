@@ -22,6 +22,7 @@ import 'package:mtbbs/pages/settings/about/about_page.dart';
 import 'package:mtbbs/pages/settings/cache/cache_settings_page.dart';
 import 'package:mtbbs/pages/settings/cache/thread_cache_manage_page.dart';
 import 'package:mtbbs/pages/settings/editor/editor_settings_page.dart';
+import 'package:mtbbs/pages/settings/actions/action_settings_page.dart';
 import 'package:mtbbs/pages/settings/content/history_format_page.dart';
 import 'package:mtbbs/pages/settings/models/developer_settings.dart';
 import 'package:mtbbs/pages/settings/models/mcp_settings.dart';
@@ -179,6 +180,12 @@ GoRouter buildRouter({
             path: '/settings/editor',
             pageBuilder: (_, __) =>
                 const NoTransitionPage(child: EditorSettingsPage()),
+          ),
+          // 页面操作按钮：各顶栏动作的排序/显隐 + 实时预览
+          GoRoute(
+            path: '/settings/actions',
+            pageBuilder: (_, __) =>
+                const NoTransitionPage(child: ActionSettingsPage()),
           ),
           // 编解码工具：帖子页菜单与设置「存储与工具」共用入口
           GoRoute(

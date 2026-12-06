@@ -251,22 +251,17 @@ class _CreditLogPageState extends State<CreditLogPage> {
             onRefresh: _fetch,
             loading: _isLoading,
             copyLabel: '复制记录链接',
-            extraItems: [
-              readLaterMenuItem(
-                inReadLater: isPageInReadLater(context, routePath),
-              ),
-            ],
-            onExtraSelected: (action) async {
-              if (action != 'read_later') return;
-              await togglePageReadLater(
-                context,
+            actions: [
+              pageReadLaterAction(
                 routePath: routePath,
                 title: '积分记录',
                 url: url,
                 subtitle: '积分记录',
-              );
-              if (mounted) setState(() {});
-            },
+                onToggled: () {
+                  if (mounted) setState(() {});
+                },
+              ),
+            ],
           ),
         ],
       ),

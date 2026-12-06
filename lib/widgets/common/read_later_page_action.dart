@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/models/read_later_item.dart';
 import 'package:mtbbs/providers/read_later_provider.dart';
+import 'package:mtbbs/widgets/common/action_bar/action_spec.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 
 /// 页面级「稍后再看」：把**当前页面**存为 `type=page` 的本地书签。
@@ -28,25 +29,6 @@ String readLaterPageId(String routePath) => ReadLaterItem.buildId(
 
 bool isPageInReadLater(BuildContext context, String routePath) =>
     context.read<ReadLaterProvider>().contains(readLaterPageId(routePath));
-
-/// PageActions 用的菜单项
-PopupMenuEntry<String> readLaterMenuItem({required bool inReadLater}) {
-  return PopupMenuItem<String>(
-    value: 'read_later',
-    child: Row(
-      children: [
-        Icon(
-          inReadLater
-              ? Icons.bookmark_added_outlined
-              : Icons.bookmark_add_outlined,
-          size: 18,
-        ),
-        const SizedBox(width: 8),
-        Text(inReadLater ? '移出稍后再看' : '稍后再看'),
-      ],
-    ),
-  );
-}
 
 /// 加入 / 移出当前页面；调用方在完成后自行 setState 刷新菜单文案
 Future<void> togglePageReadLater(
@@ -86,4 +68,39 @@ Future<void> togglePageReadLater(
     ),
   );
   showToast('已加入稍后再看');
+}
+
+/// 动作条用的「稍后再看」（新接口，参与排序 / 显隐配置）。
+///
+/// 文案与图标按加入状态实时变化；[onToggled] 由页面传入（通常是
+/// `if (mounted) setState(() {})`），保持与旧 `extraItems` 相同的刷新时机。
+ActionSpec pageReadLaterAction({
+  required String routePath,
+  required String title,
+  required String url,
+  String subtitle = '页面',
+  int Function()? page,
+  VoidCallback? onToggled,
+}) {
+  return ActionSpec(
+    id: 'read_later',
+    label: '稍后再看',
+    icon: Icons.bookmark_add_outlined,
+    labelBuilder: (c) =>
+        isPageInReadLater(c, routePath) ? '移出稍后再看' : '稍后再看',
+    iconBuilder: (c) => isPageInReadLater(c, routePath)
+        ? Icons.bookmark_added_outlined
+        : Icons.bookmark_add_outlined,
+    onTap: (c) async {
+      await togglePageReadLater(
+        c,
+        routePath: routePath,
+        title: title,
+        url: url,
+        subtitle: subtitle,
+        page: page?.call() ?? 1,
+      );
+      onToggled?.call();
+    },
+  );
 }

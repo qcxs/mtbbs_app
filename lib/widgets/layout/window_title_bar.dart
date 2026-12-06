@@ -5,7 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:mtbbs/core/app/runtime/desktop_window.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/mcp/mcp.dart';
-import 'package:mtbbs/widgets/dialog/mcp_quick_dialog.dart';
+import 'package:mtbbs/providers/settings_provider.dart';
+import 'package:mtbbs/widgets/common/action_bar/action_bar_layout.dart';
+import 'package:mtbbs/widgets/common/action_bar/app_action_registry.dart';
+import 'package:mtbbs/widgets/common/action_bar/action_spec.dart';
+import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// 给整棵树套上自绘标题栏（仅 Windows）。
@@ -31,12 +35,46 @@ class WindowChrome extends StatelessWidget {
   }
 }
 
+/// 标题栏单个动作按钮的宽度（与 [_TitleBarActionButton] 一致）
+const double kTitleBarActionWidth = 36;
+
+/// 三个窗口按钮的总宽度（最小化 / 最大化 / 关闭，各 44）
+const double kTitleBarWindowButtonsWidth = 44 * 3;
+
+/// 标题区最小预留宽度（图标 + 内边距；标题文字本身可省略号截断）
+const double kTitleBarMinTitleWidth = 64;
+
+/// 给定宽度下能完整显示的动作按钮数量，放不下的进「更多」。
+///
+/// 布局优先级：**三个窗口按钮永远优先**（不参与压缩）→ 标题区至少保留
+/// [kTitleBarMinTitleWidth] → 剩余空间按 [kTitleBarActionWidth] 平分给动作按钮。
+/// 放不下全部时还要再挤出一个「更多」按钮的位置；连一个都放不下就全部收进
+/// 「更多」（此时窗口宽度已逼近最小宽度，标题区自行压缩）。
+int titleBarVisibleActionCount({
+  required double width,
+  required int itemCount,
+}) {
+  if (itemCount <= 0) return 0;
+  final usable = width - kTitleBarWindowButtonsWidth - kTitleBarMinTitleWidth;
+  if (usable < kTitleBarActionWidth) return 0;
+  return actionBarInlineCount(
+    width: usable,
+    itemCount: itemCount,
+    itemWidth: kTitleBarActionWidth,
+  );
+}
+
+
 /// 自绘窗口标题栏 —— 仅 Windows。
 ///
 /// `TitleBarStyle.hidden` 只是让系统**不画标题栏**，标题文字没人画、
 /// 三个窗口按钮仍由系统绘制；两者的颜色都不受应用主题控制，于是顶部会变成
 /// 一条"白条"——白底白字，看着像什么都没有。
-/// 这里把标题、MCP 状态和最小化/最大化/关闭全部自己画，颜色一律取自主题。
+/// 这里把标题、全局功能按钮和最小化/最大化/关闭全部自己画，颜色一律取自主题。
+///
+/// 右上角的全局功能按钮（MCP / 发帖 / 搜索 / 切换站点 / 切换账号 / 设置…）由
+/// 设置里的 `ActionSettings.slots['titleBar']` 决定顺序与显隐（见 `docs/23`）；
+/// 窗口变窄时放不下的自动收进「更多」，三个窗口按钮始终显示。
 ///
 /// 注意：`initDesktopWindow` 必须同时关掉系统按钮
 /// （`windowButtonVisibility: false`），否则系统按钮会叠在我们的按钮上。
@@ -121,6 +159,14 @@ class _WindowTitleBarState extends State<WindowTitleBar> with WindowListener {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final items = context
+        .watch<SettingsProvider>()
+        .actionBarItems(ActionSlot.titleBar.key);
+    final actions = [
+      for (final item in items)
+        if (item.visible && kGlobalActions.containsKey(item.id))
+          kGlobalActions[item.id]!,
+    ];
     // 外面套 Material：InkWell 需要有 Material 祖先。
     // TooltipVisibility 覆盖整棵子树（含首页内容里的 IconButton tooltip）。
     return TooltipVisibility(
@@ -131,62 +177,91 @@ class _WindowTitleBarState extends State<WindowTitleBar> with WindowListener {
           children: [
             SizedBox(
               height: WindowTitleBar.height,
-              child: Row(
-                children: [
-                  // 左侧：可拖拽的标题区（DragToMoveArea 自带双击最大化）
-                  Expanded(
-                    child: DragToMoveArea(
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 12, right: 8),
-                        child: Row(
+              // 按可用宽度决定放几个动作按钮（窗口可自由缩放，见
+              // titleBarVisibleActionCount）：放不下的收进「更多」，
+              // 三个窗口按钮永远优先显示。
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final fit = titleBarVisibleActionCount(
+                    width: constraints.maxWidth,
+                    itemCount: actions.length,
+                  );
+                  final visible = actions.take(fit).toList(growable: false);
+                  final overflow = actions.skip(fit).toList(growable: false);
+                  return Row(
+                    children: [
+                      // 左侧：可拖拽的标题区（DragToMoveArea 自带双击最大化）
+                      Expanded(
+                        child: DragToMoveArea(
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 12, right: 8),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.forum_outlined,
+                                  size: 16,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    kBaseWindowTitle,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: cs.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      // MCP 运行态会影响图标与 tooltip，订阅一次即可
+                      ListenableBuilder(
+                        listenable: McpServerController.instance,
+                        builder: (context, _) => Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.forum_outlined,
-                              size: 16,
-                              color: cs.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              kBaseWindowTitle,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: cs.onSurface,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const _McpBadge(),
+                            for (final action in visible)
+                              _TitleBarActionButton(action: action),
+                            if (overflow.isNotEmpty)
+                              _TitleBarOverflowButton(actions: overflow),
                           ],
                         ),
                       ),
-                    ),
-                  ),
-                  _WindowButton(
-                    icon: Icons.remove,
-                    tooltip: '最小化',
-                    onPressed: windowManager.minimize,
-                  ),
-                  _WindowButton(
-                    icon: _maximized ? Icons.filter_none : Icons.crop_square,
-                    tooltip: _maximized ? '向下还原' : '最大化',
-                    onPressed: () async {
-                      // 点击瞬间先收掉 tooltip 并进入抑制期：按钮的
-                      // tooltip 此时往往正显示，最大化会让它跨窗口尺寸重排。
-                      _suppressTooltipsTemporarily();
-                      if (await windowManager.isMaximized()) {
-                        await windowManager.unmaximize();
-                      } else {
-                        await windowManager.maximize();
-                      }
-                    },
-                  ),
-                  _WindowButton(
-                    icon: Icons.close,
-                    tooltip: '关闭',
-                    danger: true,
-                    onPressed: windowManager.close,
-                  ),
-                ],
+                      _WindowButton(
+                        icon: Icons.remove,
+                        tooltip: '最小化',
+                        onPressed: windowManager.minimize,
+                      ),
+                      _WindowButton(
+                        icon: _maximized ? Icons.filter_none : Icons.crop_square,
+                        tooltip: _maximized ? '向下还原' : '最大化',
+                        onPressed: () async {
+                          // 点击瞬间先收掉 tooltip 并进入抑制期：按钮的
+                          // tooltip 此时往往正显示，最大化会让它跨窗口尺寸重排。
+                          _suppressTooltipsTemporarily();
+                          if (await windowManager.isMaximized()) {
+                            await windowManager.unmaximize();
+                          } else {
+                            await windowManager.maximize();
+                          }
+                        },
+                      ),
+                      _WindowButton(
+                        icon: Icons.close,
+                        tooltip: '关闭',
+                        danger: true,
+                        onPressed: windowManager.close,
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
             Expanded(child: widget.child),
@@ -197,45 +272,68 @@ class _WindowTitleBarState extends State<WindowTitleBar> with WindowListener {
   }
 }
 
-/// MCP 运行状态徽章 —— 常驻显示，开启/关闭两态都可见
-///
-/// 可点击：打开 MCP 快捷开关弹窗（与 Android 常驻通知、 「我的」页快捷开关
-/// 共用同一实现，见 `showMcpQuickDialog`）——开启态用于快速关闭，关闭态用于
-/// 快速开启，因此关闭时不能隐藏，否则无处点击开启。
-class _McpBadge extends StatelessWidget {
-  const _McpBadge();
+/// 标题栏上的一个全局功能按钮（图标式，宽度固定，便于按宽度排布）
+class _TitleBarActionButton extends StatelessWidget {
+  const _TitleBarActionButton({required this.action});
+
+  final ActionSpec action;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return ListenableBuilder(
-      listenable: McpServerController.instance,
-      builder: (context, _) {
-        final running = McpServerController.instance.isRunning;
-        final bg = running
-            ? cs.secondaryContainer
-            : cs.surfaceContainerHighest;
-        final fg = running ? cs.onSecondaryContainer : cs.onSurfaceVariant;
-        return Tooltip(
-          message: running ? 'MCP 服务运行中，点击查看 / 快捷关闭' : 'MCP 服务已关闭，点击开启',
-          waitDuration: const Duration(milliseconds: 600),
-          child: InkWell(
-            onTap: showMcpQuickDialog,
-            borderRadius: BorderRadius.circular(4),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                running ? 'MCP 已开启' : 'MCP 已关闭',
-                style: TextStyle(fontSize: 11, color: fg),
-              ),
+    final active = action.isActive(context);
+    return Tooltip(
+      message: action.tooltipFor(context),
+      waitDuration: const Duration(milliseconds: 600),
+      child: InkWell(
+        onTap: () => action.onTap(context),
+        child: SizedBox(
+          width: kTitleBarActionWidth,
+          height: WindowTitleBar.height,
+          child: Icon(
+            action.iconFor(context),
+            size: 17,
+            color: active ? cs.primary : cs.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 「更多」：收进被挤掉的全局功能按钮
+class _TitleBarOverflowButton extends StatelessWidget {
+  const _TitleBarOverflowButton({required this.actions});
+
+  final List<ActionSpec> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return PopupMenuButton<ActionSpec>(
+      tooltip: '更多',
+      position: PopupMenuPosition.under,
+      padding: EdgeInsets.zero,
+      onSelected: (action) => action.onTap(context),
+      itemBuilder: (_) => [
+        for (final action in actions)
+          PopupMenuItem<ActionSpec>(
+            value: action,
+            height: 38,
+            child: Row(
+              children: [
+                Icon(action.iconFor(context), size: 18),
+                const SizedBox(width: 10),
+                Text(action.labelFor(context)),
+              ],
             ),
           ),
-        );
-      },
+      ],
+      child: SizedBox(
+        width: kTitleBarActionWidth,
+        height: WindowTitleBar.height,
+        child: Icon(Icons.more_horiz, size: 18, color: cs.onSurfaceVariant),
+      ),
     );
   }
 }

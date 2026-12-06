@@ -33,14 +33,17 @@ Future<Map<String, dynamic>> searchThreads(
   // 站点把搜索外包给 Bing（52pojie 的 search.php 会 302 到 bing.com/search），
   // 最终页面不是 Discuz DOM，解析必然 noMatch。把最终 URL 交给页面，
   // 由它自动改用内置浏览器打开。
-  final finalHost = resp.realUri.host.toLowerCase();
+  // 用 finalUri：Discuz 的 302 常给相对 Location（`search.php?mod=forum&searchid=…`），
+  // 直接读 realUri 会拿到无 host 的相对地址（见 helpers.dart）。
+  final finalUrl = finalUri(resp);
+  final finalHost = finalUrl.host.toLowerCase();
   if (finalHost == 'bing.com' || finalHost.endsWith('.bing.com')) {
-    data['externalSearchUrl'] = resp.realUri.toString();
+    data['externalSearchUrl'] = finalUrl.toString();
   }
   // searchid 只在重定向后的最终 URL 上（空结果页 body 里没有分页链接）。
   // 不能用 realUri.queryParameters：它会按 UTF-8 解码整个 query，GBK 站点
   // 的 highlight=%B9%AB%CA%BD 会抛 FormatException（见 _queryValue）。
-  final sid = _queryValue(resp.realUri, 'searchid');
+  final sid = _queryValue(finalUrl, 'searchid');
   if (sid != null && sid.isNotEmpty) {
     data['searchId'] = sid;
   } else {

@@ -18,6 +18,11 @@ enum AppCapability {
   /// 保存生成的分享图（相册或“另存为”）。
   saveImage,
 
+  /// 保存分享图到**系统相册**（[saveImage] 的优先路径；不可用时退化为“另存为”）。
+  ///
+  /// 与 [saveImage] 分开：前者是“能不能保存”，这里是“有没有相册这条路”。
+  saveToGallery,
+
   /// 本地 JS 引擎：执行站点挑战脚本（ACW 自解的第一条路径）。
   localJsSolver,
 
@@ -95,12 +100,18 @@ abstract final class AppCapabilities {
         // 鸿蒙没有 gal，但 file_picker 的“另存为”可用（OH 分支要求先落临时文件，
         // 由适配器处理）；真正保存失败时由适配器 disable。
         return true;
+      case AppCapability.saveToGallery:
+        // 相册路径只在 Android/iOS 启用：桌面端统一走“另存为”（更符合用户预期）。
+        // 鸿蒙暂不启用：下游 packages/gal_ohos 已实现通道，但系统
+        // `showAssetsCreationDialog` 在 API 26 上返回 14000011/13900015，
+        // 需改用 SaveButton 安全控件后再打开（见 docs/ohos/01 §2）。
+        return Platform.isAndroid || Platform.isIOS;
       case AppCapability.localJsSolver:
-        // flutter_qjs_next 没有鸿蒙实现；鸿蒙走纯 Dart ACW 算法兜底。
-        return !isOhos;
+        // 全平台可用：鸿蒙由下游独立仓库 fork（flutter_qjs_next 增加 ohos 原生构建）提供。
+        return true;
       case AppCapability.scriptParser:
-        // 脚本解析规则同样依赖 QuickJS；鸿蒙降级为只支持声明式选择器规则。
-        return !isOhos;
+        // 与 localJsSolver 共用 QuickJS，同样全平台可用。
+        return true;
       case AppCapability.openExternalUrl:
         // 鸿蒙由社区版 url_launcher 提供；缺失时运行时 disable 并降级为复制链接。
         return true;

@@ -8,6 +8,7 @@ import 'package:mtbbs/core/utils/cache_utils.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/services/api_service.dart';
 import 'package:mtbbs/widgets/common/page_actions.dart';
+import 'package:mtbbs/widgets/common/action_bar/action_spec.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/models/read_later_item.dart';
 import 'package:mtbbs/providers/read_later_provider.dart';
@@ -137,26 +138,18 @@ class _GroupCategoryPageState extends State<GroupCategoryPage> {
             onRefresh: () => _fetch(_page),
             loading: _loading,
             copyLabel: '复制分类链接',
-            extraItems: [
-              PopupMenuItem<String>(
-                value: 'read_later',
-                child: Row(
-                  children: [
-                    Icon(
-                      inReadLater
-                          ? Icons.bookmark_added_outlined
-                          : Icons.bookmark_add_outlined,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(inReadLater ? '移出稍后再看' : '稍后再看'),
-                  ],
-                ),
+            actions: [
+              ActionSpec(
+                id: 'read_later',
+                label: '稍后再看',
+                icon: Icons.bookmark_add_outlined,
+                labelBuilder: (_) => inReadLater ? '移出稍后再看' : '稍后再看',
+                iconBuilder: (_) => inReadLater
+                    ? Icons.bookmark_added_outlined
+                    : Icons.bookmark_add_outlined,
+                onTap: (_) => _toggleReadLater(title),
               ),
             ],
-            onExtraSelected: (action) {
-              if (action == 'read_later') _toggleReadLater(title);
-            },
           ),
         ],
       ),

@@ -111,148 +111,68 @@ extension on _EditorPageState {
                     onPressed: () =>
                         _setState(() => _showPreview = !_showPreview),
                   ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.picture_in_picture_alt_outlined,
-                    size: 20,
-                  ),
-                  tooltip: '最小化（稍后继续）',
-                  onPressed: _isSubmitting ? null : _minimizeToBackground,
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, size: 20),
-                  tooltip: '更多',
-                  onSelected: (value) async {
-                    switch (value) {
-                      case 'minimize':
-                        _minimizeToBackground();
-                      case 'save':
-                        await _saveManualSnapshot();
-                      case 'history':
-                        _openHistoryPage();
-                      case 'markdown':
-                        await _openMdImportSheet();
-                      case 'toolbar':
-                        if (!context.mounted) return;
-                        await context.push('/settings/editor');
-                      case 'info':
-                        if (!context.mounted) return;
-                        final curTitle = _session.titleCtl.text.trim();
-                        final curContent = _session.contentCtl.text.trim();
-                        final fields = <String, dynamic>{
-                          '类型': _pageTitle,
-                          'URL': _session.pageData.fetchedUrl,
-                          'formhash': _session.pageData.formhash,
-                          'posttime': _session.pageData.posttime,
-                          if (_session.pageData.fid.isNotEmpty)
-                            'fid': _session.pageData.fid,
-                          if (_session.pageData.tid.isNotEmpty)
-                            'tid': _session.pageData.tid,
-                          if (_session.pageData.pid.isNotEmpty)
-                            'pid': _session.pageData.pid,
-                          if (curTitle.isNotEmpty)
-                            '标题': curTitle.length > 50
-                                ? '${curTitle.substring(0, 50)}...'
-                                : curTitle,
-                          if (curContent.isNotEmpty)
-                            '内容(前80字)': curContent.length > 80
-                                ? '${curContent.substring(0, 80)}...'
-                                : curContent,
-                          if (_session.pageData.uploadHash.isNotEmpty)
-                            'uploadHash': _session.pageData.uploadHash,
-                          if (_images.list.isNotEmpty)
-                            '图片': '${_images.list.length} 张',
-                          if (_attachmentList.isNotEmpty)
-                            '附件': '${_attachmentList.length} 个',
-                        };
-                        showPageInfoDialog(context, fields);
-                      case 'browser':
-                        if (!context.mounted) return;
-                        context.push(
-                          '/browser?url=${Uri.encodeComponent(_editorWebUrl)}'
-                          '&intercept=false',
-                        );
-                      case 'refresh':
-                        if (!_loadingPage) {
-                          await _doFetchPage(preserveContent: false);
-                        }
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'minimize',
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.picture_in_picture_alt_outlined,
-                          size: 20,
-                        ),
-                        title: Text('最小化，去浏览'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
+                ResponsiveActionBar(
+                  slot: ActionSlot.editor,
+                  // 全局功能（MCP/发帖/搜索/站点/账号/设置）默认按配置显示
+                  optionalActions: kGlobalActions.values.toList(growable: false),
+                  actions: [
+                    ActionSpec(
+                      id: 'editor_minimize',
+                      label: '最小化，去浏览',
+                      icon: Icons.picture_in_picture_alt_outlined,
+                      canInline: true,
+                      enabled: (_) => !_isSubmitting,
+                      onTap: (_) => _minimizeToBackground(),
+                    ),
+                    ActionSpec(
+                      id: 'editor_save',
+                      label: '手动保存',
+                      icon: Icons.save_outlined,
+                      canInline: true,
+                      onTap: (_) => _saveManualSnapshot(),
+                    ),
+                    ActionSpec(
+                      id: 'editor_history',
+                      label: '编辑历史',
+                      icon: Icons.history,
+                      onTap: (_) => _openHistoryPage(),
+                    ),
+                    ActionSpec(
+                      id: 'editor_markdown',
+                      label: '导入 Markdown',
+                      icon: Icons.article_outlined,
+                      onTap: (_) => _openMdImportSheet(),
+                    ),
+                    ActionSpec(
+                      id: 'editor_toolbar',
+                      label: '工具栏设置',
+                      icon: Icons.tune,
+                      onTap: (ctx) => ctx.push('/settings/editor'),
+                    ),
+                    ActionSpec(
+                      id: 'editor_info',
+                      label: '页面信息',
+                      icon: Icons.info_outline,
+                      canInline: true,
+                      onTap: (ctx) => _showEditorPageInfo(ctx),
+                    ),
+                    ActionSpec(
+                      id: 'editor_browser',
+                      label: '在浏览器中打开',
+                      icon: Icons.open_in_browser,
+                      canInline: true,
+                      onTap: (ctx) => ctx.push(
+                        '/browser?url=${Uri.encodeComponent(_editorWebUrl)}'
+                        '&intercept=false',
                       ),
                     ),
-                    const PopupMenuItem(
-                      value: 'save',
-                      child: ListTile(
-                        leading: Icon(Icons.save_outlined, size: 20),
-                        title: Text('手动保存'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'history',
-                      child: ListTile(
-                        leading: Icon(Icons.history, size: 20),
-                        title: Text('编辑历史'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'markdown',
-                      child: ListTile(
-                        leading: Icon(Icons.article_outlined, size: 20),
-                        title: Text('导入 Markdown'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'toolbar',
-                      child: ListTile(
-                        leading: Icon(Icons.tune, size: 20),
-                        title: Text('工具栏设置'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'info',
-                      child: ListTile(
-                        leading: Icon(Icons.info_outline, size: 20),
-                        title: Text('页面信息'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'browser',
-                      child: ListTile(
-                        leading: Icon(Icons.open_in_browser, size: 20),
-                        title: Text('在浏览器中打开'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    const PopupMenuItem(
-                      value: 'refresh',
-                      child: ListTile(
-                        leading: Icon(Icons.refresh_rounded, size: 20),
-                        title: Text('刷新页面数据'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
+                    ActionSpec(
+                      id: 'editor_refresh',
+                      label: '刷新页面数据',
+                      icon: Icons.refresh_rounded,
+                      canInline: true,
+                      enabled: (_) => !_loadingPage,
+                      onTap: (_) => _doFetchPage(preserveContent: false),
                     ),
                   ],
                 ),
@@ -284,6 +204,31 @@ extension on _EditorPageState {
         ),
       ),
     );
+  }
+
+  /// 「页面信息」：当前编辑会话的关键字段（方便排查抓页/上传问题）
+  void _showEditorPageInfo(BuildContext context) {
+    final curTitle = _session.titleCtl.text.trim();
+    final curContent = _session.contentCtl.text.trim();
+    showPageInfoDialog(context, {
+      '类型': _pageTitle,
+      'URL': _session.pageData.fetchedUrl,
+      'formhash': _session.pageData.formhash,
+      'posttime': _session.pageData.posttime,
+      if (_session.pageData.fid.isNotEmpty) 'fid': _session.pageData.fid,
+      if (_session.pageData.tid.isNotEmpty) 'tid': _session.pageData.tid,
+      if (_session.pageData.pid.isNotEmpty) 'pid': _session.pageData.pid,
+      if (curTitle.isNotEmpty)
+        '标题': curTitle.length > 50 ? '${curTitle.substring(0, 50)}...' : curTitle,
+      if (curContent.isNotEmpty)
+        '内容(前80字)': curContent.length > 80
+            ? '${curContent.substring(0, 80)}...'
+            : curContent,
+      if (_session.pageData.uploadHash.isNotEmpty)
+        'uploadHash': _session.pageData.uploadHash,
+      if (_images.list.isNotEmpty) '图片': '${_images.list.length} 张',
+      if (_attachmentList.isNotEmpty) '附件': '${_attachmentList.length} 个',
+    });
   }
 
   // ==================== 布局 ====================

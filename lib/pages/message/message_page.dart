@@ -9,6 +9,9 @@ import 'package:mtbbs/core/app/notice/notice_badge.dart';
 import 'package:mtbbs/core/app/notice/notice_nav_store.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
+import 'package:mtbbs/widgets/common/action_bar/action_spec.dart';
+import 'package:mtbbs/widgets/common/action_bar/app_action_registry.dart';
+import 'package:mtbbs/widgets/common/action_bar/responsive_action_bar.dart';
 import 'package:mtbbs/models/settings/settings_defaults.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/pages/message/message_pm_tab.dart';
@@ -365,31 +368,36 @@ class _MessagePageState extends State<MessagePage>
                   ],
                 ),
               ),
-              // 主动探测：绕过 5 分钟节流立刻检查一次（方便测试，也是"立即刷新"入口）
-              Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: _checking
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : IconButton(
-                        icon: const Icon(
-                          Icons.notifications_active_outlined,
-                          size: 20,
-                        ),
-                        tooltip: '立即检查新提醒',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _probeNotices,
-                      ),
-              ),
-              // 手动刷新当前分组（重新拉取页面内容；与"自动探测未读"并存）
-              IconButton(
-                icon: const Icon(Icons.refresh, size: 20),
-                tooltip: '刷新当前分组',
-                visualDensity: VisualDensity.compact,
-                onPressed: _refreshCurrentTab,
+              ResponsiveActionBar(
+                slot: ActionSlot.message,
+                // 全局功能按配置显示
+                optionalActions: kGlobalActions.values.toList(growable: false),
+                actions: [
+                  // 主动探测：绕过 5 分钟节流立刻检查一次（方便测试，也是"立即刷新"入口）
+                  ActionSpec(
+                    id: 'message_probe',
+                    label: '立即检查新提醒',
+                    icon: Icons.notifications_active_outlined,
+                    canInline: true,
+                    enabled: (_) => !_checking,
+                    inlineBuilder: (_) => _checking
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : null,
+                    onTap: (_) => _probeNotices(),
+                  ),
+                  // 手动刷新当前分组（重新拉取页面内容；与"自动探测未读"并存）
+                  ActionSpec(
+                    id: 'message_refresh',
+                    label: '刷新当前分组',
+                    icon: Icons.refresh,
+                    canInline: true,
+                    onTap: (_) => _refreshCurrentTab(),
+                  ),
+                ],
               ),
             ],
           ),

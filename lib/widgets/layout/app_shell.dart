@@ -14,6 +14,7 @@ import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:mtbbs/pages/settings/site/user_management_dialog.dart';
 import 'package:mtbbs/pages/home/home_page.dart';
+import 'package:mtbbs/pages/editor/new_thread_entry.dart';
 import 'package:mtbbs/pages/guide/guide_page.dart';
 import 'package:mtbbs/pages/message/message_page.dart';
 import 'package:mtbbs/pages/user/my_profile_page.dart';
@@ -260,48 +261,7 @@ class _AppShellState extends State<AppShell> {
               color: cs.onSurfaceVariant,
             ),
             tooltip: '发帖',
-            onPressed: () {
-              final forums = SiteStore.instance.forums;
-              if (forums.isEmpty) {
-                showToast('无可发帖的版块');
-                return;
-              }
-              if (forums.length == 1) {
-                context.push('/editor?type=post&fid=${forums.keys.first}');
-                return;
-              }
-              showDialog(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('选择版块'),
-                  content: SizedBox(
-                    width: double.maxFinite,
-                    child: ListView(
-                      shrinkWrap: true,
-                      children: SiteStore.instance.defaultForumOrder
-                          .where((fid) => forums.containsKey(fid))
-                          .map(
-                            (fid) => ListTile(
-                              leading: const Icon(Icons.forum),
-                              title: Text(forums[fid] ?? fid),
-                              onTap: () {
-                                Navigator.of(ctx).pop();
-                                context.push('/editor?type=post&fid=$fid');
-                              },
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: const Text('取消'),
-                    ),
-                  ],
-                ),
-              );
-            },
+            onPressed: () => startNewThread(context),
           ),
           IconButton(
             icon: Icon(Icons.search, size: 22, color: cs.onSurfaceVariant),
@@ -421,48 +381,7 @@ class _AppShellState extends State<AppShell> {
         IconButton(
           icon: Icon(Icons.edit_outlined, size: 20, color: cs.onSurfaceVariant),
           tooltip: '发帖',
-          onPressed: () {
-            final forums = SiteStore.instance.forums;
-            if (forums.isEmpty) {
-              showToast('无可发帖的版块');
-              return;
-            }
-            if (forums.length == 1) {
-              context.push('/editor?type=post&fid=${forums.keys.first}');
-              return;
-            }
-            showDialog(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('选择版块'),
-                content: SizedBox(
-                  width: double.maxFinite,
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: SiteStore.instance.defaultForumOrder
-                        .where((fid) => forums.containsKey(fid))
-                        .map(
-                          (fid) => ListTile(
-                            leading: const Icon(Icons.forum),
-                            title: Text(forums[fid] ?? fid),
-                            onTap: () {
-                              Navigator.of(ctx).pop();
-                              context.push('/editor?type=post&fid=$fid');
-                            },
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text('取消'),
-                  ),
-                ],
-              ),
-            );
-          },
+          onPressed: () => startNewThread(context),
         ),
         IconButton(
           icon: Icon(Icons.search, color: cs.onSurfaceVariant),

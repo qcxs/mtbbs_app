@@ -24,9 +24,9 @@ enum SaveImageOutcome {
 /// 分享图保存适配器。
 ///
 /// **唯一** import `gal` / `file_picker.saveFile` 的地方：
-/// - Android / iOS 优先存相册（gal，自带权限处理）；
-/// - 鸿蒙走“另存为”（file_picker 的 OH 分支要求传入已存在的源文件路径）；
-/// - 其他平台（Windows 等）走“另存为”对话框；
+/// - 有相册能力的平台（Android / iOS / 鸿蒙）优先存相册（gal，自带权限处理）；
+/// - 其余平台（Windows 等）走“另存为”对话框；
+/// - 鸿蒙的“另存为”分支要求 file_picker 的 OH 分支传入已存在的源文件路径；
 /// - 相册不可用或失败时自动回退到“另存为”。
 ///
 /// 平台差异：file_picker 13 起 `saveFile` 统一要求传 bytes 并由插件写入，
@@ -45,7 +45,7 @@ abstract final class ImageSave {
       return SaveImageOutcome.unavailable;
     }
 
-    if (Platform.isAndroid || Platform.isIOS) {
+    if (AppCapabilities.isAvailable(AppCapability.saveToGallery)) {
       final gallery = await _saveToGallery(bytes, fileName);
       if (gallery == SaveImageOutcome.savedToGallery ||
           gallery == SaveImageOutcome.canceled) {

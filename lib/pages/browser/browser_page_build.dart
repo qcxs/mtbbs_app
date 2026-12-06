@@ -48,114 +48,74 @@ extension _BrowserPageBuild on _BrowserPageState {
             ),
           ),
           actions: [
-            // 刷新
-            IconButton(
-              icon: const Icon(Icons.refresh, size: 20),
-              tooltip: '刷新',
-              onPressed: () => _controller?.reload(),
-            ),
-            // URL 拦截 — 可点击切换，通过图标状态了解当前是否启用
-            IconButton(
-              icon: Icon(
-                _urlInterceptEnabled ? Icons.shield : Icons.shield_outlined,
-                size: 20,
-              ),
-              tooltip: _urlInterceptEnabled ? 'URL 拦截已启用' : 'URL 拦截已禁用',
-              onPressed: () =>
-                  _setState(() => _urlInterceptEnabled = !_urlInterceptEnabled),
-            ),
-            // 更多菜单
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, size: 20),
-              padding: EdgeInsets.zero,
-              onSelected: (v) {
-                switch (v) {
-                  case 'settings':
-                    context.push('/settings');
-                  case 'desktopMode':
-                    _toggleDesktopMode();
-                  case 'clearCache':
-                    _clearCache();
-                  case 'copyUrl':
-                    _copyUrl();
-                  case 'openExternal':
-                    _openInExternalBrowser();
-                  case 'exit':
-                    _closeBrowser();
-                }
-              },
-              itemBuilder: (_) => [
-                // —— 当前页视图 ——
-                PopupMenuItem(
-                  value: 'desktopMode',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.desktop_windows, size: 18),
-                      const SizedBox(width: 8),
-                      const Text('桌面模式'),
-                      const Spacer(),
-                      if (_desktopMode)
-                        Icon(Icons.check, size: 16, color: cs.onSurfaceVariant),
-                    ],
+            ResponsiveActionBar(
+              slot: ActionSlot.browser,
+              optionalActions: kGlobalActions.values.toList(growable: false),
+              // 全部改用内置浏览器时，浏览器即首屏：设置入口强制常驻，
+              // 避免用户把自己锁死（docs/02 逃生阀保险 ②）
+              pinnedActionIds: browserOnlyMode
+                  ? const {'settings'}
+                  : const <String>{},
+              actions: [
+                ActionSpec(
+                  id: 'browser_refresh',
+                  label: '刷新',
+                  icon: Icons.refresh,
+                  alwaysInline: true,
+                  onTap: (_) => _controller?.reload(),
+                ),
+                ActionSpec(
+                  id: 'browser_intercept',
+                  label: 'URL 拦截',
+                  icon: Icons.shield_outlined,
+                  canInline: true,
+                  iconBuilder: (_) => _urlInterceptEnabled
+                      ? Icons.shield
+                      : Icons.shield_outlined,
+                  active: (_) => _urlInterceptEnabled,
+                  tooltipBuilder: (_) =>
+                      _urlInterceptEnabled ? 'URL 拦截已启用' : 'URL 拦截已禁用',
+                  onTap: (_) => _setState(
+                    () => _urlInterceptEnabled = !_urlInterceptEnabled,
                   ),
                 ),
-                const PopupMenuDivider(),
-                // —— 当前页操作 ——
-                const PopupMenuItem(
-                  value: 'copyUrl',
-                  child: Row(
-                    children: [
-                      Icon(Icons.copy, size: 18),
-                      SizedBox(width: 8),
-                      Text('复制链接'),
-                    ],
-                  ),
+                ActionSpec(
+                  id: 'browser_desktop',
+                  label: '桌面模式',
+                  icon: Icons.desktop_windows,
+                  selected: (_) => _desktopMode,
+                  onTap: (_) => _toggleDesktopMode(),
                 ),
-                const PopupMenuItem(
-                  value: 'openExternal',
-                  child: Row(
-                    children: [
-                      Icon(Icons.open_in_new, size: 18),
-                      SizedBox(width: 8),
-                      Text('外部浏览器打开'),
-                    ],
-                  ),
+                ActionSpec(
+                  id: 'browser_copyUrl',
+                  label: '复制链接',
+                  icon: Icons.copy,
+                  canInline: true,
+                  onTap: (_) => _copyUrl(),
                 ),
-                const PopupMenuDivider(),
-                // —— 数据 ——
-                const PopupMenuItem(
-                  value: 'clearCache',
-                  child: Row(
-                    children: [
-                      Icon(Icons.cached, size: 18),
-                      SizedBox(width: 8),
-                      Text('清除缓存'),
-                    ],
-                  ),
+                ActionSpec(
+                  id: 'browser_openExternal',
+                  label: '外部浏览器打开',
+                  icon: Icons.open_in_new,
+                  canInline: true,
+                  onTap: (_) => _openInExternalBrowser(),
                 ),
-                const PopupMenuDivider(),
-                // —— 应用 ——
-                // 设置入口必须常驻菜单：开启「全部改用内置浏览器」后浏览器即首屏，
-                // 没有这个入口用户会被锁死在浏览器里，无法关回开关。
-                const PopupMenuItem(
-                  value: 'settings',
-                  child: Row(
-                    children: [
-                      Icon(Icons.settings_outlined, size: 18),
-                      SizedBox(width: 8),
-                      Text('设置'),
-                    ],
-                  ),
+                ActionSpec(
+                  id: 'browser_clearCache',
+                  label: '清除缓存',
+                  icon: Icons.cached,
+                  // 破坏性操作：不允许被配置成外露（避免误触）
+                  allowsUserInline: false,
+                  onTap: (_) => _clearCache(),
                 ),
-                const PopupMenuItem(
-                  value: 'exit',
-                  child: Row(
-                    children: [
-                      Icon(Icons.exit_to_app, size: 18),
-                      SizedBox(width: 8),
-                      Text('退出浏览器'),
-                    ],
-                  ),
+                // 「设置」统一走全局功能（kGlobalActions.settings）；
+                // 逃生阀开启时由 pinnedActionIds 强制常驻
+                ActionSpec(
+                  id: 'browser_exit',
+                  label: '退出浏览器',
+                  icon: Icons.exit_to_app,
+                  allowsUserInline: false,
+                  onTap: (_) => _closeBrowser(),
                 ),
               ],
             ),

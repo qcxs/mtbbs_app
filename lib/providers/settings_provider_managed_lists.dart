@@ -180,6 +180,94 @@ extension SettingsManagedLists on SettingsProvider {
     await _persistQuickReplies();
   }
 
+  // ==================== 动作条（标题栏 / 内容页顶栏等槽位） ====================
+
+  Future<void> moveActionBarItem(String slot, int from, int to) async {
+    final items = _actionSlots[slot];
+    if (items == null) return;
+    reorderManagedItems(items, from, to);
+    await _persistApp();
+    _notify();
+  }
+
+  Future<void> toggleActionBarItem(String slot, String id) async {
+    final items = _actionSlots[slot];
+    if (items == null) return;
+    toggleManagedItem(items, id);
+    await _persistApp();
+    _notify();
+  }
+
+  /// 向槽位追加动作（如把全局功能加入内容页顶栏）
+  Future<void> addActionBarItem(String slot, ManagedItem item) async {
+    final items = _actionSlots[slot];
+    if (items == null) return;
+    if (items.any((e) => e.id == item.id)) return;
+    items.add(item);
+    await _persistApp();
+    _notify();
+  }
+
+  /// 从槽位移除动作（只允许移除用户自行添加的项，默认项由调用方把关）
+  Future<void> removeActionBarItem(String slot, String id) async {
+    final items = _actionSlots[slot];
+    if (items == null) return;
+    items.removeWhere((e) => e.id == id);
+    await _persistApp();
+    _notify();
+  }
+
+  @visibleForTesting
+  void setActionBarItemsForTest(String slot, List<ManagedItem> items) {
+    _actionSlots[slot] = List<ManagedItem>.from(items);
+  }
+
+  /// 首次编辑某分组时把它"落地"为独立配置：
+  /// 直接复制当前"继承结果"（组默认顺序 + 通用的显隐/外露覆盖）。
+  Future<void> ensureActionBarGroup(String slot, String group) async {
+    final key = '$slot@$group';
+    if (_actionSlots.containsKey(key)) return;
+    final resolved = actionBarItemsFor(slot, group: group);
+    _actionSlots[key] = List<ManagedItem>.from(resolved);
+    await _persistApp();
+    _notify();
+  }
+
+  /// 恢复到继承状态（删除该分组的独立配置）
+  Future<void> removeActionBarGroup(String slot, String group) async {
+    if (_actionSlots.remove('$slot@$group') == null) return;
+    await _persistApp();
+    _notify();
+  }
+
+  /// 基础槽位恢复出厂默认（分组请用 [removeActionBarGroup]）
+  Future<void> resetActionBarSlot(String slot) async {
+    final defaults = settings_defaults.defaultActionSlots()[slot];
+    if (defaults == null) return;
+    _actionSlots[slot] = List<ManagedItem>.from(defaults);
+    await _persistApp();
+    _notify();
+  }
+
+  /// 设置某动作"是否允许外露"（仅白名单内的动作会在设置页提供开关）。
+  ///
+  /// 存进 `ManagedItem.data['inline']`；未设置时用动作自身的默认策略。
+  Future<void> setActionBarItemInline(
+    String slot,
+    String id,
+    bool inline,
+  ) async {
+    final items = _actionSlots[slot];
+    if (items == null) return;
+    final i = items.indexWhere((e) => e.id == id);
+    if (i < 0) return;
+    final data = Map<String, dynamic>.from(items[i].data ?? {});
+    data['inline'] = inline;
+    items[i] = items[i].copyWith(data: data);
+    await _persistApp();
+    _notify();
+  }
+
   // ==================== 快捷链接 CRUD ====================
 
   List<ManagedItem> _linksForCurrent() =>

@@ -7,6 +7,7 @@ import 'package:mtbbs/services/api_service.dart';
 import 'package:mtbbs/controllers/thread_list_controller.dart';
 import 'package:mtbbs/widgets/thread/thread_grid.dart';
 import 'package:mtbbs/widgets/common/page_actions.dart';
+import 'package:mtbbs/widgets/common/action_bar/action_spec.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/models/read_later_item.dart';
 import 'package:mtbbs/providers/read_later_provider.dart';
@@ -296,26 +297,19 @@ class _CommunityPageState extends State<CommunityPage> {
                   '${SiteStore.instance.baseUrl}/forum.php?mod=forumdisplay&fid=${widget.fid}',
               onRefresh: ctrl != null ? () => ctrl.refresh() : null,
               copyLabel: '复制版块链接',
-              extraItems: [
-                PopupMenuItem<String>(
-                  value: 'read_later',
-                  child: Row(
-                    children: [
-                      Icon(
-                        inReadLater
-                            ? Icons.bookmark_added_outlined
-                            : Icons.bookmark_add_outlined,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(inReadLater ? '移出稍后再看' : '稍后再看'),
-                    ],
-                  ),
+              actions: [
+                ActionSpec(
+                  id: 'read_later',
+                  label: '稍后再看',
+                  icon: Icons.bookmark_add_outlined,
+                  labelBuilder: (_) =>
+                      inReadLater ? '移出稍后再看' : '稍后再看',
+                  iconBuilder: (_) => inReadLater
+                      ? Icons.bookmark_added_outlined
+                      : Icons.bookmark_add_outlined,
+                  onTap: (_) => _toggleReadLater(title),
                 ),
               ],
-              onExtraSelected: (action) {
-                if (action == 'read_later') _toggleReadLater(title);
-              },
             ),
             IconButton(
               icon: const Icon(Icons.filter_list, size: 20),
