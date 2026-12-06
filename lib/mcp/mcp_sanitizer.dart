@@ -16,6 +16,8 @@ class McpSanitizer {
     'cookies',
     'cookiestring',
     'formhash',
+    // 个人主页解析出的关注/取关 formhash（space/parse.dart 的 followHash）
+    'followhash',
     'password',
     'passwd',
     'token',

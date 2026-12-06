@@ -37,8 +37,13 @@ extension on _EditorPageState {
     AppLogger.i('EDITOR', 'minimized to background: ${draft.sessionKey}');
     // 先让 PopScope 放行，再在下一帧 pop（同帧 pop 仍会读到旧的 canPop）
     _setState(() => _allowPop = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) Navigator.of(context).pop();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      // 兜底：若这一帧因路由竞争没 pop 掉（页面仍 mounted），恢复拦截，
+      // 否则 `_allowPop` 会永久为 true，之后返回/Esc 都直接退出不确认。
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) _setState(() => _allowPop = false);
     });
   }
 
@@ -78,6 +83,11 @@ extension on _EditorPageState {
     if (!mounted) return;
     Navigator.of(context).pop();
     await WidgetsBinding.instance.endOfFrame;
+    // 兜底：没 pop 掉就恢复拦截，避免 `_allowPop` 永久放行
+    if (mounted) {
+      _isLeavingNormally = false;
+      _setState(() => _allowPop = false);
+    }
   }
 
   /// 请求退出编辑器，处理未保存内容。
@@ -293,6 +303,116 @@ extension on _EditorPageState {
     }
   }
 
+  /// 把一份快照数据应用到当前编辑器：媒体 / 界面状态 / 基线。
+  ///
+  /// 两条恢复路径（initState 恢复草稿、历史快照恢复）逐字段搬运的内容完全相同，
+  /// 差异只有四件事，全部参数化，避免"新增一个会话字段要改两处"：
+  /// - [applySession]：是否写入标题/正文/附件等会话字段（初始化时 session
+  ///   已由 `EditorSession.fromState` 构造好，无需再写）；
+  /// - [scrollAfterFrame]：初始化阶段只记偏移、等首帧后再滚；历史恢复立即排队；
+  /// - [baselineFallback]：v1 快照没有基线，按"快照内容即初始内容"兜底；
+  /// - [legacyImages]：v1 快照只在 `pageData.images` 里有图片映射。
+  void _applyDraftData(
+    EditorDraftData data, {
+    required bool applySession,
+    required bool scrollAfterFrame,
+    required bool baselineFallback,
+    Iterable<Map<String, dynamic>> legacyImages = const [],
+  }) {
+    if (applySession) {
+      final state = data.session;
+      _session.titleCtl.text = state.title;
+      _session.contentCtl.text = state.content;
+      _session.contentCtl.pendingAids = state.pendingAids.toSet();
+      _session.pageData = state.pageData.toPageFormData();
+      _session.quotedPost = state.quotedPost?.map(
+        (k, v) => MapEntry(k, v as dynamic),
+      );
+      if (state.emojiMap.isNotEmpty) {
+        _session.emojiMap = Map.from(state.emojiMap);
+      }
+      _session.seccodeCtl.text = state.seccodeAnswer;
+      _session.secqaaCtl.text = state.secqaaAnswer;
+    }
+
+    final media = data.media;
+    _images.restoreState(
+      list: media.images,
+      ignoredAids: media.ignoredAids,
+      srcByAid: media.aidToSrc,
+    );
+    if (media.images.isEmpty) {
+      for (final img in legacyImages) {
+        final aid = img['aid'];
+        final src = img['src'];
+        if (aid != null && src != null && aid.isNotEmpty && src.isNotEmpty) {
+          _images.addAidSrc(aid, src);
+        }
+      }
+    }
+
+    // 附件列表与 [attach] 预览映射一并恢复：恢复后不再请求附件接口
+    _attachmentList = List<Map<String, dynamic>>.from(media.attachments);
+    _aidToAttachment = {
+      for (final e in media.aidToAttachment.entries)
+        e.key: Map<String, String>.from(e.value),
+    };
+    _attachmentSheetDataNotifier.value = _AttachmentSheetData(
+      _attachmentList,
+      false,
+    );
+
+    // 界面状态
+    final ui = data.ui;
+    _showPreview = ui.showPreview;
+    _showImagePanel = ui.showImagePanel;
+    _dismissedHints.addAll(ui.dismissedHints);
+    _hasEmojiWarning = ui.hasEmojiWarning;
+    if (scrollAfterFrame) {
+      if (ui.scrollOffset > 0) {
+        _restoredScrollOffset = ui.scrollOffset;
+        _restoreScrollAfterFrame();
+      }
+    } else {
+      _restoredScrollOffset = ui.scrollOffset;
+    }
+
+    // 光标 / 选区（越界时丢弃）
+    final base = ui.selectionBase;
+    final extent = ui.selectionExtent;
+    final textLength = _session.contentCtl.text.length;
+    if (base != null &&
+        extent != null &&
+        base >= 0 &&
+        extent >= 0 &&
+        base <= textLength &&
+        extent <= textLength) {
+      _session.contentCtl.selection = TextSelection(
+        baseOffset: base,
+        extentOffset: extent,
+      );
+    }
+
+    // 基线
+    final baseline = data.baseline;
+    final hasBaseline =
+        baseline.initialTitle.isNotEmpty || baseline.initialContent.isNotEmpty;
+    if (baselineFallback && !hasBaseline) {
+      // v1：没有基线，按旧行为以快照内容作为初始内容
+      _initialTitle = data.session.title;
+      _initialContent = data.session.content;
+      _updateHasChanges();
+    } else {
+      _initialTitle = baseline.initialTitle;
+      _initialContent = baseline.initialContent;
+      _initialPendingAids = Set.of(baseline.initialPendingAids);
+      _lastSavedTitle = baseline.lastSavedTitle;
+      _lastSavedContent = baseline.lastSavedContent;
+      _lastSavedPendingAids = Set.of(baseline.lastSavedPendingAids);
+      _hasUnsavedChanges = baseline.hasUnsavedChanges;
+    }
+  }
+
   void _restoreSnapshot(String snapshotId) {
     final historyProv = context.read<EditorHistoryProvider>();
     final snapshot = historyProv.getSnapshotById(snapshotId);
@@ -312,86 +432,13 @@ extension on _EditorPageState {
     }
 
     _saveManualSnapshot();
-    final state = snapshot.data.session;
-    _session.titleCtl.text = state.title;
-    _session.contentCtl.text = state.content;
-    _session.contentCtl.pendingAids = state.pendingAids.toSet();
-    _session.pageData = state.pageData.toPageFormData();
-    _session.quotedPost = state.quotedPost?.map(
-      (k, v) => MapEntry(k, v as dynamic),
+    _applyDraftData(
+      snapshot.data,
+      applySession: true,
+      scrollAfterFrame: true,
+      baselineFallback: true,
+      legacyImages: snapshot.pageData.images,
     );
-    if (state.emojiMap.isNotEmpty) {
-      _session.emojiMap = Map.from(state.emojiMap);
-    }
-    _session.seccodeCtl.text = state.seccodeAnswer;
-    _session.secqaaCtl.text = state.secqaaAnswer;
-
-    // 媒体：v2 快照自带完整列表；v1 只有 pageData.images，按旧方式兜底
-    final media = snapshot.data.media;
-    _images.restoreState(
-      list: media.images,
-      ignoredAids: media.ignoredAids,
-      srcByAid: media.aidToSrc,
-    );
-    if (media.images.isEmpty) {
-      for (final img in snapshot.pageData.images) {
-        final aid = img['aid'];
-        final src = img['src'];
-        if (aid != null && src != null && aid.isNotEmpty && src.isNotEmpty) {
-          _images.addAidSrc(aid, src);
-        }
-      }
-    }
-    _attachmentList = List<Map<String, dynamic>>.from(media.attachments);
-    _aidToAttachment = {
-      for (final e in media.aidToAttachment.entries)
-        e.key: Map<String, String>.from(e.value),
-    };
-    _attachmentSheetDataNotifier.value = _AttachmentSheetData(
-      _attachmentList,
-      false,
-    );
-
-    // 界面状态与基线
-    final ui = snapshot.data.ui;
-    _showPreview = ui.showPreview;
-    _showImagePanel = ui.showImagePanel;
-    _dismissedHints.addAll(ui.dismissedHints);
-    _hasEmojiWarning = ui.hasEmojiWarning;
-    if (ui.scrollOffset > 0) {
-      _restoredScrollOffset = ui.scrollOffset;
-      _restoreScrollAfterFrame();
-    }
-    final base = ui.selectionBase;
-    final extent = ui.selectionExtent;
-    if (base != null &&
-        extent != null &&
-        base >= 0 &&
-        extent >= 0 &&
-        base <= _session.contentCtl.text.length &&
-        extent <= _session.contentCtl.text.length) {
-      _session.contentCtl.selection = TextSelection(
-        baseOffset: base,
-        extentOffset: extent,
-      );
-    }
-
-    final baseline = snapshot.data.baseline;
-    if (baseline.initialTitle.isNotEmpty ||
-        baseline.initialContent.isNotEmpty) {
-      _initialTitle = baseline.initialTitle;
-      _initialContent = baseline.initialContent;
-      _initialPendingAids = Set.of(baseline.initialPendingAids);
-      _lastSavedTitle = baseline.lastSavedTitle;
-      _lastSavedContent = baseline.lastSavedContent;
-      _lastSavedPendingAids = Set.of(baseline.lastSavedPendingAids);
-      _hasUnsavedChanges = baseline.hasUnsavedChanges;
-    } else {
-      // v1：没有基线，按旧行为以快照内容作为初始内容
-      _initialTitle = state.title;
-      _initialContent = state.content;
-      _updateHasChanges();
-    }
 
     _setState(() {});
     // 只刷新会话（formhash / 验证码），不重新拉图片/附件：媒体已从快照恢复

@@ -11,10 +11,12 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
   }
 
   try {
-    final info = parseThreadListInfo(body);
+    // 整页只解析一次 DOM：列表解析与外框检测共用
+    final doc = htmlParser.parse(body);
+    final info = parseThreadListInfo(body, doc: doc);
     final threads = info.items;
     // 列表外框（表头行）在、却解析不出帖子 → 结构可能变了（只告警，不报错）
-    final hasShell = htmlParser.parse(body).querySelector('table tr.th') != null;
+    final hasShell = doc.querySelector('table tr.th') != null;
 
     return {
       'success': true,

@@ -21,9 +21,12 @@ class EditorWindowCloseGuard with WindowListener {
 
   /// 在 `initDesktopWindow` 之后调用（窗口已初始化、preventClose 已开启）
   static void init() {
-    if (!Platform.isWindows || _instance != null) return;
+    if (_instance != null) return;
     final guard = EditorWindowCloseGuard._();
     _instance = guard;
+    // 退出前确认统一走同一份判定（Android 返回键退出也复用它）
+    EditorActivity.exitGuard = guard._confirmExit;
+    if (!Platform.isWindows) return;
     windowManager.addListener(guard);
   }
 

@@ -440,9 +440,8 @@ void _handleLinkTap(BuildContext context, String url) {
         actionLabel: '复制',
         copyValue: qqMatch.group(1)!,
         onAction: () async {
-          final ok = await ClipboardHelper.write(qqMatch.group(1)!);
-          showToast(
-            ok ? '已复制' : '复制到剪切板失败',
+          await copyWithToast(
+            qqMatch.group(1)!,
             duration: const Duration(seconds: 1),
           );
         },
@@ -515,13 +514,10 @@ Future<void> _showActionDialog(
     case 'action':
       onAction();
     case 'copy':
-      final ok = await ClipboardHelper.write(copyValue);
-      if (context.mounted) {
-        showToast(
-          ok ? '已复制' : '复制到剪切板失败',
-          duration: const Duration(seconds: 1),
-        );
-      }
+      await copyWithToast(
+        copyValue,
+        duration: const Duration(seconds: 1),
+      );
   }
 }
 

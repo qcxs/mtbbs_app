@@ -20,7 +20,6 @@ ActionSpec _spec(String id, {bool canInline = true}) => ActionSpec(
 
 Widget _host({
   List<ActionSpec> actions = const [],
-  List<PopupMenuEntry<String>>? extraItems,
   SettingsProvider? settings,
 }) {
   return ChangeNotifierProvider<SettingsProvider>.value(
@@ -35,7 +34,6 @@ Widget _host({
               onRefresh: () {},
               copyLabel: '复制帖子链接',
               actions: actions,
-              extraItems: extraItems,
             ),
           ],
         ),
@@ -291,16 +289,11 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        _host(
-          actions: [_spec('read_later', canInline: false)],
-          extraItems: const [
-            PopupMenuItem<String>(value: 'legacy', child: Text('旧菜单项')),
-          ],
-        ),
+        _host(actions: [_spec('read_later', canInline: false)]),
       );
       await tester.pump();
 
-      // 刷新始终外露；其余（含页面动作、旧接口项）都在菜单里
+      // 刷新始终外露；其余（含页面动作）都在菜单里
       expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
       expect(find.byIcon(Icons.search), findsNothing);
 
@@ -309,7 +302,6 @@ void main() {
       expect(find.text('在浏览器中打开'), findsOneWidget);
       expect(find.text('搜索'), findsOneWidget);
       expect(find.text('read_later'), findsOneWidget);
-      expect(find.text('旧菜单项'), findsOneWidget);
     });
   });
 }

@@ -1,5 +1,61 @@
 part of 'bbcode2html.dart';
 
+// 预编译正则：convert() 是每帖渲染的热路径，Dart 不会把函数内的 RegExp
+// 字面量提升为常量，每次调用都会重新编译（一帖 20+ 次）。统一提到顶层，
+// 整个进程只编译一次；语义与原来的内联写法逐字一致。
+final _reCodeBlock = RegExp(
+  r'\[code\]([\s\S]*?)\[/code\]',
+  caseSensitive: false,
+);
+final _reAppdataBlock = RegExp(
+  r'\[appdata\]([\s\S]*?)\[/appdata\]',
+  caseSensitive: false,
+);
+final _reMdBlock = RegExp(r'\[md\]([\s\S]*?)\[/md\]', caseSensitive: false);
+final _reBold = RegExp(r'\[b\]', caseSensitive: false);
+final _reBoldEnd = RegExp(r'\[\/b\]', caseSensitive: false);
+final _reItalic = RegExp(r'\[i\]', caseSensitive: false);
+final _reItalicEnd = RegExp(r'\[\/i\]', caseSensitive: false);
+final _reUnderline = RegExp(r'\[u\]', caseSensitive: false);
+final _reUnderlineEnd = RegExp(r'\[\/u\]', caseSensitive: false);
+final _reStrike = RegExp(r'\[s\]', caseSensitive: false);
+final _reStrikeEnd = RegExp(r'\[\/s\]', caseSensitive: false);
+final _reHr = RegExp(r'\[hr\]', caseSensitive: false);
+final _reQuote = RegExp(r'\[quote\]([\s\S]*?)\[/quote\]', caseSensitive: false);
+final _reFree = RegExp(r'\[free\]([\s\S]*?)\[/free\]', caseSensitive: false);
+final _reHide = RegExp(
+  r'\[hide(?:=[^\]]*)?\]([\s\S]*?)\[/hide\]',
+  caseSensitive: false,
+);
+final _reEmailWithValue = RegExp(
+  r'\[email=([^\]]+)\]([\s\S]*?)\[\/email\]',
+  caseSensitive: false,
+);
+final _reEmail = RegExp(r'\[email\]([\s\S]*?)\[\/email\]', caseSensitive: false);
+final _reQq = RegExp(r'\[qq\](\d+)\[\/qq\]', caseSensitive: false);
+final _reMedia = RegExp(
+  r'\[media(?:=[^\]]+)?\]([\s\S]+?)\[\/media\]',
+  caseSensitive: false,
+);
+final _reAudio = RegExp(r'\[audio\]([\s\S]*?)\[\/audio\]', caseSensitive: false);
+final _reFlash = RegExp(r'\[flash\]([\s\S]*?)\[\/flash\]', caseSensitive: false);
+final _reImg = RegExp(
+  r'\[img(?:=([^\]]*))?\]([\s\S]*?)\[\/img\]',
+  caseSensitive: false,
+);
+final _reUrl = RegExp(
+  r'\[url(?:=([^\]]*))?\]([\s\S]*?)\[\/url\]',
+  caseSensitive: false,
+);
+final _reBrRun = RegExp(r'(<br>\s*){3,}', caseSensitive: false);
+
+// [md] 块内 Markdown → HTML 后的后处理正则（同样在每帖热路径上）
+final _rePreCode = RegExp(r'<pre><code[^>]*>([\s\S]*?)</code></pre>');
+final _reTrailingNewline = RegExp(r'\r?\n$');
+final _reHtmlImgTag = RegExp(r'<img\b[^>]*>');
+final _reHtmlImgSrc = RegExp(r'''src=["']([^"']*)["']''');
+final _reHtmlHref = RegExp(r'''<a href=["']([^"']*)["']''');
+
 /// [BBCode2Html.convert] 的实现（命名扩展，跨库可用）。
 ///
 /// 匿名扩展不会被导出，外部 `import bbcode2html.dart` 后需能直接调用
@@ -9,9 +65,10 @@ extension BBCode2HtmlConvert on BBCode2Html {
   String convert(String input) {
     var html = htmlEscape(input);
     final appdataList = <String>[];
-    // codeBlocks / imageUrls 为公开输出字段，每次转换前清空
+    // codeBlocks / imageUrls / mathBlocks 为公开输出字段，每次转换前清空
     codeBlocks.clear();
     imageUrls.clear();
+    mathBlocks.clear();
     _imageSlots.clear();
 
     // ========== 0. 保护 [code] 块（内部一律按纯文本处理） ==========
@@ -21,7 +78,7 @@ extension BBCode2HtmlConvert on BBCode2Html {
     // codeBlocks（一个 Dart 字符串，不在 HTML 里），于是永远还原不了，
     // 代码块里就只剩一个占位符。
     html = html.replaceAllMapped(
-      RegExp(r'\[code\]([\s\S]*?)\[/code\]', caseSensitive: false),
+      _reCodeBlock,
       (m) {
         // 存原始代码文本（codeBlocks 供高亮组件使用，还原时才转 HTML）。
         // 注意：此处的 m.group(1) 已被开头 htmlEscape 转义，须反转义还原，
@@ -34,7 +91,7 @@ extension BBCode2HtmlConvert on BBCode2Html {
 
     // ========== 1. 保护 [appdata] 块（JSON 不应被 HTML 转义） ==========
     html = html.replaceAllMapped(
-      RegExp(r'\[appdata\]([\s\S]*?)\[/appdata\]', caseSensitive: false),
+      _reAppdataBlock,
       (m) {
         final raw = m.group(1) ?? '';
         // 此时 raw 已被 htmlEscape 转义过，需要还原才能解析 JSON
@@ -54,7 +111,7 @@ extension BBCode2HtmlConvert on BBCode2Html {
     final mdBlocks = <String>[];
     if (_supportsMd) {
       html = html.replaceAllMapped(
-        RegExp(r'\[md\]([\s\S]*?)\[/md\]', caseSensitive: false),
+        _reMdBlock,
         (m) {
           mdBlocks.add(unescapeHtml(m.group(1)!));
           return '\x00MD${mdBlocks.length - 1}\x00';
@@ -117,24 +174,12 @@ extension BBCode2HtmlConvert on BBCode2Html {
     );
 
     // 粗体
-    html = html.replaceAllMapped(
-      RegExp(r'\[b\]', caseSensitive: false),
-      (_) => '<strong>',
-    );
-    html = html.replaceAllMapped(
-      RegExp(r'\[\/b\]', caseSensitive: false),
-      (_) => '</strong>',
-    );
+    html = html.replaceAllMapped(_reBold, (_) => '<strong>');
+    html = html.replaceAllMapped(_reBoldEnd, (_) => '</strong>');
 
     // 斜体
-    html = html.replaceAllMapped(
-      RegExp(r'\[i\]', caseSensitive: false),
-      (_) => '<i>',
-    );
-    html = html.replaceAllMapped(
-      RegExp(r'\[\/i\]', caseSensitive: false),
-      (_) => '</i>',
-    );
+    html = html.replaceAllMapped(_reItalic, (_) => '<i>');
+    html = html.replaceAllMapped(_reItalicEnd, (_) => '</i>');
 
     // 字体 [font=xxx]
     html = _replaceTag(
@@ -145,47 +190,31 @@ extension BBCode2HtmlConvert on BBCode2Html {
     );
 
     // 下划线
-    html = html.replaceAllMapped(
-      RegExp(r'\[u\]', caseSensitive: false),
-      (_) => '<u>',
-    );
-    html = html.replaceAllMapped(
-      RegExp(r'\[\/u\]', caseSensitive: false),
-      (_) => '</u>',
-    );
+    html = html.replaceAllMapped(_reUnderline, (_) => '<u>');
+    html = html.replaceAllMapped(_reUnderlineEnd, (_) => '</u>');
 
     // 删除线
-    html = html.replaceAllMapped(
-      RegExp(r'\[s\]', caseSensitive: false),
-      (_) => '<strike>',
-    );
-    html = html.replaceAllMapped(
-      RegExp(r'\[\/s\]', caseSensitive: false),
-      (_) => '</strike>',
-    );
+    html = html.replaceAllMapped(_reStrike, (_) => '<strike>');
+    html = html.replaceAllMapped(_reStrikeEnd, (_) => '</strike>');
 
     // 分割线
-    html = html.replaceAllMapped(
-      RegExp(r'\[hr\]', caseSensitive: false),
-      (_) => '<hr>',
-    );
+    html = html.replaceAllMapped(_reHr, (_) => '<hr>');
 
     // 引用 [quote]...[/quote]
     html = html.replaceAllMapped(
-      RegExp(r'\[quote\]([\s\S]*?)\[/quote\]', caseSensitive: false),
+      _reQuote,
       (m) => '<blockquote>${m.group(1)!.trim()}</blockquote>',
     );
 
     // 免费信息 [free]...[/free]
     html = html.replaceAllMapped(
-      RegExp(r'\[free\]([\s\S]*?)\[/free\]', caseSensitive: false),
-      (m) =>
-          '<blockquote class="bbcode-free">${m.group(1)!.trim()}</blockquote>',
+      _reFree,
+      (m) => '<blockquote class="bbcode-free">${m.group(1)!.trim()}</blockquote>',
     );
 
     // 隐藏内容 [hide]...[/hide]（支持 [hide=参数]）
     html = html.replaceAllMapped(
-      RegExp(r'\[hide(?:=[^\]]*)?\]([\s\S]*?)\[/hide\]', caseSensitive: false),
+      _reHide,
       (m) =>
           '<blockquote>${_labelBlock('隐藏内容', m.group(1)!.trim())}</blockquote>',
     );
@@ -195,17 +224,17 @@ extension BBCode2HtmlConvert on BBCode2Html {
 
     // email
     html = html.replaceAllMapped(
-      RegExp(r'\[email=([^\]]+)\]([\s\S]*?)\[\/email\]', caseSensitive: false),
+      _reEmailWithValue,
       (m) => '<a href="mailto:${m.group(1)}">${m.group(2)}</a>',
     );
     html = html.replaceAllMapped(
-      RegExp(r'\[email\]([\s\S]*?)\[\/email\]', caseSensitive: false),
+      _reEmail,
       (m) => '<a href="mailto:${m.group(1)}">${m.group(1)}</a>',
     );
 
     // QQ
     html = html.replaceAllMapped(
-      RegExp(r'\[qq\](\d+)\[\/qq\]', caseSensitive: false),
+      _reQq,
       (m) =>
           '<a href="http://wpa.qq.com/msgrd?v=3&uin=${m.group(1)}&site=discuz&from=discuz&menu=yes" target="_blank">QQ: ${m.group(1)}</a>',
     );
@@ -218,26 +247,23 @@ extension BBCode2HtmlConvert on BBCode2Html {
         '<a href="$content" target="_blank">[$label] $content</a>';
 
     html = html.replaceAllMapped(
-      RegExp(
-        r'\[media(?:=[^\]]+)?\]([\s\S]+?)\[\/media\]',
-        caseSensitive: false,
-      ),
+      _reMedia,
       (m) => _placeholder('视频', m.group(1)!.trim()),
     );
 
     html = html.replaceAllMapped(
-      RegExp(r'\[audio\]([\s\S]*?)\[\/audio\]', caseSensitive: false),
+      _reAudio,
       (m) => _placeholder('音频', m.group(1)!.trim()),
     );
 
     html = html.replaceAllMapped(
-      RegExp(r'\[flash\]([\s\S]*?)\[\/flash\]', caseSensitive: false),
+      _reFlash,
       (m) => _placeholder('Flash', m.group(1)?.trim() ?? ''),
     );
 
     // [img=W,H]...[/img] 和 [img]...[/img]
     html = html.replaceAllMapped(
-      RegExp(r'\[img(?:=([^\]]*))?\]([\s\S]*?)\[\/img\]', caseSensitive: false),
+      _reImg,
       (m) {
         var src = m.group(2)?.trim() ?? '';
         final dims = m.group(1);
@@ -260,7 +286,7 @@ extension BBCode2HtmlConvert on BBCode2Html {
 
     // URL [url=href]text[/url] 和 [url]href[/url]
     html = html.replaceAllMapped(
-      RegExp(r'\[url(?:=([^\]]*))?\]([\s\S]*?)\[\/url\]', caseSensitive: false),
+      _reUrl,
       (m) {
         final rawHref = (m.group(1) ?? m.group(2) ?? '').trim();
         final text = (m.group(2) ?? '').trim();
@@ -292,10 +318,7 @@ extension BBCode2HtmlConvert on BBCode2Html {
     html = html.replaceAll('\n', '<br>');
 
     // 折叠连续 3+ 的 <br> 为最多 2 个，防止因格式化换行导致大量空白
-    html = html.replaceAll(
-      RegExp(r'(<br>\s*){3,}', caseSensitive: false),
-      '<br><br>',
-    );
+    html = html.replaceAll(_reBrRun, '<br><br>');
 
     // 清理块级 HTML 容器前后的格式化 <br>
     html = _removeAdjacentLineBreaks(html);
@@ -341,26 +364,23 @@ extension BBCode2HtmlConvert on BBCode2Html {
     // 列表展平为「带前缀的普通段落」：渲染器自带的列表标记会整体左缩进，
     // 与网页的 `1. xxx` 不一致（见 _flattenMarkdownLists）。
     html = _flattenMarkdownLists(html);
-    html = html.replaceAllMapped(
-      RegExp(r'<pre><code[^>]*>([\s\S]*?)</code></pre>'),
-      (m) {
-        // 围栏代码块按 CommonMark 在 `</code>` 前带一个收尾换行；
-        // 原样交给高亮组件会多渲染一行空行（含行号），这里只去掉这一个换行
-        final code = unescapeHtml(m.group(1)!)
-            .replaceFirst(RegExp(r'\r?\n$'), '');
-        codeBlocks.add(code);
-        return '\x00CODE${codeBlocks.length - 1}\x00';
-      },
-    );
-    html = html.replaceAllMapped(RegExp(r'<img\b[^>]*>'), (m) {
+    html = html.replaceAllMapped(_rePreCode, (m) {
+      // 围栏代码块按 CommonMark 在 `</code>` 前带一个收尾换行；
+      // 原样交给高亮组件会多渲染一行空行（含行号），这里只去掉这一个换行
+      final code = unescapeHtml(m.group(1)!)
+          .replaceFirst(_reTrailingNewline, '');
+      codeBlocks.add(code);
+      return '\x00CODE${codeBlocks.length - 1}\x00';
+    });
+    html = html.replaceAllMapped(_reHtmlImgTag, (m) {
       final tag = m.group(0)!;
-      final src = RegExp(r'''src=["']([^"']*)["']''').firstMatch(tag);
+      final src = _reHtmlImgSrc.firstMatch(tag);
       final url = _resolveUrl(unescapeHtml(src?.group(1) ?? ''));
       if (url.isEmpty) return '';
       return _emitContentImage(url, '<img src="$url" />');
     });
     html = html.replaceAllMapped(
-      RegExp(r'''<a href=["']([^"']*)["']'''),
+      _reHtmlHref,
       (m) =>
           '<a href="${_resolveUrl(unescapeHtml(m.group(1)!))}" target="_blank"',
     );

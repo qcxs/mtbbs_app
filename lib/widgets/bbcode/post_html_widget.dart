@@ -14,7 +14,6 @@ import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/config/app_typography.dart';
 import 'package:mtbbs/core/parser/bbcode2html/bbcode2html.dart';
 import 'package:mtbbs/core/utils/cache_utils.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/core/utils/url/url_router.dart';
 import 'package:mtbbs/core/utils/url/url_util.dart';
 import 'package:mtbbs/providers/settings_provider.dart';

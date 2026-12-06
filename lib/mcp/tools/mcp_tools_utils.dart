@@ -1,5 +1,6 @@
 import 'package:mcp_dart/mcp_dart.dart';
 import 'package:mtbbs/core/utils/format/codec_utils.dart';
+import 'package:mtbbs/mcp/mcp_sanitizer.dart';
 import 'package:mtbbs/mcp/mcp_types.dart';
 import 'package:mtbbs/mcp/tools/mcp_tool_definition.dart';
 
@@ -56,12 +57,16 @@ List<McpToolDefinition> utilTools() => [
           '不支持的 op=$op，可用：base64 / url / hex / md5 / sha1 / sha256',
         ),
       };
+      // 输出同样要限额：hex/url 编码会把输入放大 2~3 倍，20 万字符输入
+      // 足以把客户端上下文挤爆（与 MCP 其他工具的出站截断一致）。
+      final clamped = McpSanitizer.clampText(result, maxOutputChars);
       return {
         'op': op,
         if (!isHash) 'direction': direction,
         'inputChars': text.length,
         'outputChars': result.length,
-        'result': result,
+        if (clamped.length != result.length) 'truncated': true,
+        'result': clamped,
       };
     },
   ),
@@ -69,3 +74,6 @@ List<McpToolDefinition> utilTools() => [
 
 /// 单次编解码的输入上限，避免 AI 误传整篇帖子把上下文与内存撑爆
 const int maxInputChars = 200000;
+
+/// 单次编解码的输出上限（编码会放大输入，出站仍需截断）
+const int maxOutputChars = 200000;

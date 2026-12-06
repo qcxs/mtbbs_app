@@ -37,6 +37,12 @@ abstract final class EditorActivity {
 
   static int get activeCount => openEditors.value + backgroundDrafts.value;
 
+  /// 应用退出前的编辑器确认（返回 true 才允许退出）。
+  ///
+  /// 由 [EditorWindowCloseGuard] 注册：Windows 窗口关闭直接调用；Android
+  /// 双击返回退出也复用同一套判定，避免"最小化草稿 → 返回键退出"时绕过确认。
+  static Future<bool> Function()? exitGuard;
+
   /// 已打开编辑器的句柄（由 EditorPage 注册）。
   static final List<OpenEditorHandle> _openEditorHandles = [];
 

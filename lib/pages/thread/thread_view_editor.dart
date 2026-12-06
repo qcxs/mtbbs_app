@@ -375,27 +375,16 @@ extension on _ThreadViewPageState {
   ///
   /// 返回是否成功（调用方据此决定要不要给用户反馈）。
   Future<bool> _reloadMainPost() async {
-    try {
-      await EmojiService().load();
-      final raw = await detail_api.getThreadDetail(
-        _dio,
-        tid: widget.tid,
-        page: 1,
-        authorid: widget.authorid,
-      );
-      if (raw['success'] != true || !mounted) return false;
-      final data = ThreadViewData.fromMap(raw, widget.tid);
-      if (!mounted) return false;
-      _setState(() {
-        _data = data;
-        _totalPages = data.totalPages;
-        _liked = data.mainPost?.isLiked ?? false;
-      });
-      _writeAutoCache(data);
-      return true;
-    } catch (e) {
-      AppLogger.w('PAGE', 'reload main post error: $e');
-      return false;
-    }
+    final fetched = await _fetchThreadPage(1);
+    if (!fetched.ok || !mounted) return false;
+    final data = fetched.data!;
+    _setState(() {
+      _data = data;
+      _totalPages = data.totalPages;
+      _liked = data.mainPost?.isLiked ?? false;
+      _parseIssue = fetched.issue;
+    });
+    _writeAutoCache(data);
+    return true;
   }
 }

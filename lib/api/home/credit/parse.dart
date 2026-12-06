@@ -160,7 +160,12 @@ Map<String, dynamic> parseLogResponse(String body, int statusCode) {
     '积分记录 第 ${pg['currentPage']}/${pg['totalPages']} 页，共 ${items.length} 条',
   );
 
-  return {'success': true, 'items': items, ...pg};
+  return {
+    'success': true,
+    'items': items,
+    ...pg,
+    '_health': const {'parser': 'credit_log', 'missing': <String>[]},
+  };
 }
 
 /// 归一为绝对 URL（数据层负责补全域名，见 docs/02「数据层 ↔ 渲染层职责边界」）。

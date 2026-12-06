@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/core/parser/parse_diagnostics.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 
 /// 解析健康告警条 —— 页面结构可能变了时的显式提示。
@@ -17,9 +16,12 @@ class ParseHealthBanner extends StatelessWidget {
   final VoidCallback? onDismiss;
 
   Future<void> _copy() async {
-    final ok = await ClipboardHelper.write(issue.toDiagnosticText());
     // 复制失败不能提示成功（docs/07 #107）
-    showToast(ok ? '诊断信息已复制，可发给 AI 排查' : '复制失败，请检查剪贴板权限');
+    await copyWithToast(
+      issue.toDiagnosticText(),
+      successText: '诊断信息已复制，可发给 AI 排查',
+      duration: const Duration(seconds: 2),
+    );
   }
 
   @override

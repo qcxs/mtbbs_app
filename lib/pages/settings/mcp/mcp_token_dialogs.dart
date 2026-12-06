@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/config/app_typography.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
+import 'package:mtbbs/core/utils/format/formatters.dart';
 import 'package:mtbbs/mcp/mcp.dart';
 import 'package:mtbbs/pages/settings/widgets/dialogs.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
@@ -200,8 +200,11 @@ class _TokenDetailSheet extends StatelessWidget {
                   leading: const Icon(Icons.copy),
                   title: const Text('复制令牌'),
                   onTap: () async {
-                    final ok = await ClipboardHelper.write(token.value);
-                    showToast(ok ? '令牌已复制' : '复制到剪切板失败');
+                    await copyWithToast(
+                      token.value,
+                      successText: '令牌已复制',
+                      duration: const Duration(seconds: 2),
+                    );
                   },
                 ),
                 ListTile(
@@ -272,6 +275,4 @@ class _TokenDetailSheet extends StatelessWidget {
 }
 
 String _formatTime(DateTime t) =>
-    '${t.year}/${t.month}/${t.day} '
-    '${t.hour.toString().padLeft(2, '0')}:'
-    '${t.minute.toString().padLeft(2, '0')}';
+    '${t.year}/${t.month}/${t.day} ${formatHourMinute(t)}';

@@ -58,7 +58,8 @@ Map<String, dynamic> parseThreadListPage(String body, int statusCode) {
     };
   }
 
-  final info = parseThreadListInfo(body);
+  // 复用已解析的 DOM：列表页动辄上百 KB，别再全文 parse 一遍
+  final info = parseThreadListInfo(body, doc: doc);
   final threads = info.items;
 
   final cp = pagination['currentPage'] ?? 1;

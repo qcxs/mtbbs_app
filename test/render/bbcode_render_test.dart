@@ -7,7 +7,6 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import 'package:mtbbs/core/app/site/site_scope.dart';
 import 'package:mtbbs/core/app/site/site_session.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
-import 'package:mtbbs/core/parser/bbcode/bbcode_list_edit.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/widgets/bbcode/bbcode_code_block.dart';
 import 'package:mtbbs/widgets/bbcode/post_html_widget.dart';
@@ -531,15 +530,13 @@ void main() {
       expect(_text('项二'), findsWidgets);
     });
 
-    testWidgets('创作辅助：段落转列表后能渲染出编号 / 项目符号', (tester) async {
-      // toListItems 是「把段落变成列表」的实现（编辑器块类型切换用它）。
-      // 这条用例把它接到真实渲染上：产出必须真的能看到编号与符号。
-      await tester.pumpWidget(_post('[list=1]${toListItems('甲\n乙')}[/list]'));
+    testWidgets('列表项渲染：有序 / 无序都输出带前缀的段落', (tester) async {
+      await tester.pumpWidget(_post('[list=1][*]甲\n[*]乙[/list]'));
       await _settle(tester);
       expect(_text('1. 甲'), findsWidgets);
       expect(_text('2. 乙'), findsWidgets);
 
-      await tester.pumpWidget(_post('[list]${toListItems('甲\n乙')}[/list]'));
+      await tester.pumpWidget(_post('[list][*]甲\n[*]乙[/list]'));
       await _settle(tester);
       expect(_text('• 甲'), findsWidgets);
       expect(_text('• 乙'), findsWidgets);

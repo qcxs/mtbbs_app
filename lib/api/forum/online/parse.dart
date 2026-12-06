@@ -116,6 +116,7 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
       'items': items,
       'count': items.length,
       'stats': stats ?? '',
+      '_health': const {'parser': 'online', 'missing': <String>[]},
     };
   } catch (e) {
     AppLogger.e('PARSE', 'online parse error: $e');

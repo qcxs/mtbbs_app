@@ -44,6 +44,21 @@ String formatDateTimeFull(DateTime dt) {
       '${_pad2(dt.hour)}:${_pad2(dt.minute)}:${_pad2(dt.second)}';
 }
 
+/// 年-月-日：yyyy-MM-dd
+String formatYearMonthDay(DateTime dt) =>
+    '${dt.year.toString().padLeft(4, '0')}-${_pad2(dt.month)}-${_pad2(dt.day)}';
+
+/// 月-日（补零）：MM-dd
+String formatMonthDay(DateTime dt) => '${_pad2(dt.month)}-${_pad2(dt.day)}';
+
+/// 时:分：HH:mm
+String formatHourMinute(DateTime dt) =>
+    '${_pad2(dt.hour)}:${_pad2(dt.minute)}';
+
+/// 时:分:秒：HH:mm:ss
+String formatHourMinuteSecond(DateTime dt) =>
+    '${_pad2(dt.hour)}:${_pad2(dt.minute)}:${_pad2(dt.second)}';
+
 /// 文件大小格式化：B / KB / MB
 String formatBytes(int bytes) {
   if (bytes < 1024) return '$bytes B';

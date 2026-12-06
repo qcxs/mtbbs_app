@@ -63,6 +63,7 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
     'count': items.length,
     'hasMore': hasMore,
     'nextCid': nextCid,
+    '_health': const {'parser': 'darkroom', 'missing': <String>[]},
   };
 }
 

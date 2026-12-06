@@ -47,11 +47,11 @@ class ThreadListParserFactory {
   /// 注意：[ThreadListParser.canParse] 是**条目级**判据（要找到帖子元素才算命中），
   /// 因此 `matched == false` 既可能是"版块确实没有帖子"，也可能是"模板结构变了"，
   /// 调用方不要据此直接判定失败，只做告警。
-  static ThreadListParseResult parseWithInfo(String html) {
-    final doc = _parseDoc(html);
+  static ThreadListParseResult parseWithInfo(String html, {dom.Document? doc}) {
+    final document = doc ?? _parseDoc(html);
     for (final parser in _parsers) {
-      if (parser.canParse(doc)) {
-        final items = parser.parse(doc);
+      if (parser.canParse(document)) {
+        final items = parser.parse(document);
         final name = parser.runtimeType.toString();
         AppLogger.d('PARSE', 'thread list ← $name (${items.length} items)');
         return ThreadListParseResult(parser: name, items: items);

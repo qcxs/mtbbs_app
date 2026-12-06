@@ -1,6 +1,9 @@
 import 'package:html/parser.dart' as htmlParser;
 import 'package:mtbbs/core/utils/logger.dart';
 
+/// 分页链接里的页码（顶层常量：避免每个链接都重新编译）
+final _rePageParam = RegExp(r'page=(\d+)');
+
 /// 收藏列表 HTML 解析
 ///
 /// 页面结构：
@@ -67,7 +70,7 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
       int maxPage = 1;
       for (final link in links) {
         final href = link.attributes['href'] ?? '';
-        final pageMatch = RegExp(r'page=(\d+)').firstMatch(href);
+        final pageMatch = _rePageParam.firstMatch(href);
         if (pageMatch != null) {
           final p = int.tryParse(pageMatch.group(1)!) ?? 1;
           if (p > maxPage) maxPage = p;
@@ -83,6 +86,15 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
       'items': items,
       'count': items.length,
       'hasMore': hasMore,
+      '_health': {
+        'parser': 'favorite',
+        // 容器在、条目为空 = 结构可能变了（区别于"确实没有收藏"）
+        'missing':
+            items.isEmpty &&
+                doc.querySelector('#favorite_ul, ul[id*="favorite"]') != null
+            ? const ['收藏列表容器存在但未解析出条目']
+            : const <String>[],
+      },
     };
   } catch (e) {
     AppLogger.e('PARSE', 'favorites parse error: $e');

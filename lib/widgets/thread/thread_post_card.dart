@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import 'package:mtbbs/models/thread_detail.dart';
 import 'package:mtbbs/core/app/site/site_scope.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/widgets/bbcode/post_html_widget.dart';
 import 'package:mtbbs/widgets/common/app_sheet.dart';
@@ -399,9 +398,11 @@ class _ThreadPostCardState extends State<ThreadPostCard> {
             PostHtmlWidget(
               bbcode: widget.post.bbcode,
               disabledTags: _effectiveDisabledTags,
-              autoDetectUrls: widget.globalDisabledTags != null
-                  ? context.read<SettingsProvider>().autoDetectUrls
-                  : true,
+              // 统一跟随设置：原先只在传了 globalDisabledTags 时才读，
+              // 其它场景硬编码 true，导致关闭设置后部分页面仍自动链接
+              autoDetectUrls: context.select<SettingsProvider, bool>(
+                (s) => s.autoDetectUrls,
+              ),
             )
           else
             Text(
@@ -514,11 +515,11 @@ class _ThreadPostCardState extends State<ThreadPostCard> {
             onTap: () async {
               final url =
                   '${SiteStore.instance.baseUrl}/forum.php?mod=redirect&goto=findpost&ptid=${widget.tid}&pid=${widget.post.pid}';
-              final ok = await ClipboardHelper.write(url);
-              showToast(
-                ok
-                    ? '复制楼层成功：tid：${widget.tid}，pid：${widget.post.pid}'
-                    : '复制到剪切板失败',
+              await copyWithToast(
+                url,
+                successText:
+                    '复制楼层成功：tid：${widget.tid}，pid：${widget.post.pid}',
+                duration: const Duration(seconds: 2),
               );
             },
             child: Container(

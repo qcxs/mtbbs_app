@@ -288,34 +288,9 @@ extension on _ThreadGridState {
   }
 
   Widget _buildError(ThreadListController ctrl) {
-    final cs = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.wifi_off_outlined, size: 48, color: cs.outlineVariant),
-            const SizedBox(height: 8),
-            Text(
-              '加载失败',
-              style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              ctrl.errorMessage ?? '',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton.icon(
-              onPressed: ctrl.loadInitial,
-              icon: const Icon(Icons.refresh, size: 16),
-              label: const Text('重试'),
-            ),
-          ],
-        ),
-      ),
+    return PageErrorWidget(
+      message: ctrl.errorMessage ?? '加载失败',
+      onRetry: ctrl.loadInitial,
     );
   }
 }

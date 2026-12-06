@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -111,6 +112,10 @@ class WindowStateSaver extends StatefulWidget {
 
 class _WindowStateSaverState extends State<WindowStateSaver>
     with WindowListener {
+  /// 拖动缩放/移动窗口会连续触发窗口事件，每次直写 sembast 会产生数百次
+  /// 落盘（与历史/预览写入抢同一库）。合并到 400ms 后只写最后一次。
+  Timer? _saveTimer;
+
   @override
   void initState() {
     super.initState();
@@ -121,21 +126,27 @@ class _WindowStateSaverState extends State<WindowStateSaver>
 
   @override
   void dispose() {
+    _saveTimer?.cancel();
     if (Platform.isWindows) {
       windowManager.removeListener(this);
     }
     super.dispose();
   }
 
+  void _debounced(void Function() action) {
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 400), action);
+  }
+
   @override
   void onWindowResized() {
     // 无参回调，需主动查询尺寸
-    _saveSize();
+    _debounced(() => _saveSize());
   }
 
   @override
   void onWindowMoved() {
-    _savePosition();
+    _debounced(() => _savePosition());
   }
 
   @override

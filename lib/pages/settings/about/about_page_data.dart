@@ -110,10 +110,11 @@ extension on _AboutPageState {
     final mode = await _pickTransferMode(exporting: true, title: '导出方式');
     if (mode == null || !mounted) return;
     if (mode == 'clipboard') {
-      final ok = await ClipboardHelper.write(text);
-      if (mounted) {
-        showToast(ok ? '已复制到剪切板' : '复制到剪切板失败');
-      }
+      await copyWithToast(
+        text,
+        successText: '已复制到剪切板',
+        duration: const Duration(seconds: 2),
+      );
       return;
     }
     final fileName = '${prefix}_${_timestamp()}.json';

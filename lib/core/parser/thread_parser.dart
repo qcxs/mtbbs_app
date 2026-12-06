@@ -1,3 +1,4 @@
+import 'package:html/dom.dart' as dom;
 import 'package:mtbbs/models/thread_item.dart';
 import 'package:mtbbs/core/app/thread_parsers/parser_factory.dart';
 
@@ -15,8 +16,10 @@ List<ThreadItem> parseThreadList(String html) {
 }
 
 /// 同 [parseThreadList]，但额外返回命中的解析器名（供健康自检/告警用）。
-ThreadListParseResult parseThreadListInfo(String html) {
-  return ThreadListParserFactory.parseWithInfo(html);
+///
+/// [doc] 可选：调用方已经解析过 DOM 时传入，避免同一页 HTML 被解析两遍。
+ThreadListParseResult parseThreadListInfo(String html, {dom.Document? doc}) {
+  return ThreadListParserFactory.parseWithInfo(html, doc: doc);
 }
 
 /// 调试用：检测当前 HTML 适用的解析器名称

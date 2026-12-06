@@ -271,15 +271,14 @@ extension on _PmChatPageState {
 
   /// 时间条文案：当天只显示时分；昨天 / 一周内 / 同年 / 跨年逐级补全日期
   String _formatPmTime(DateTime t, DateTime now) {
-    final hm =
-        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    final hm = formatHourMinute(t);
     final day = DateTime(t.year, t.month, t.day);
     final today = DateTime(now.year, now.month, now.day);
     final diff = today.difference(day).inDays;
     if (diff == 0) return hm;
     if (diff == 1) return '昨天 $hm';
     if (diff > 1 && diff < 7) return '${_weekdayLabel(t.weekday)} $hm';
-    if (t.year == now.year) return '${t.month}月${t.day}日 $hm';
+    if (t.year == now.year) return formatFullTime(t);
     return '${t.year}年${t.month}月${t.day}日 $hm';
   }
 

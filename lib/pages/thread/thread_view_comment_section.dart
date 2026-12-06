@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/models/thread_detail.dart';
+import 'package:mtbbs/widgets/layout/state_views.dart';
 import 'package:mtbbs/widgets/thread/thread_post_card.dart';
 
 /// 评论区粘性头部委托
@@ -27,108 +28,140 @@ class CommentHeaderDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(CommentHeaderDelegate oldDelegate) => true;
 }
 
-/// 评论区组件
+/// 单条评论卡片（列表项）。
 ///
-/// 展示评论列表 + 分页头部（评论区标题 + 上下页按钮）。
-/// 不管理任何状态，纯展示 + 回调。
-class CommentSection extends StatelessWidget {
-  final List<PostItem> posts;
-  final Map<String, GlobalKey> postKeys;
+/// 抽成独立 Widget 是为了让评论区能懒加载（SliverList / ListView.builder）：
+/// 原先 `...posts.map(...)` 会把一页 20 层一次性全部构建。
+class CommentPostTile extends StatelessWidget {
+  final PostItem post;
   final int currentPage;
-  final int totalPages;
-  final bool pageLoading;
   final String tid;
 
   /// 楼主（主题作者）uid，用于评论卡片显示"楼主"标志
   final String opUid;
 
-  // 回调
-  final void Function(PostItem post)? onReply;
-  final void Function(PostItem post)? onRecommend;
-  final void Function(PostCardAction action, PostItem post)? onPopupAction;
+  /// 只读模式（缓存快照页）：隐藏互动入口
+  final bool readOnly;
 
   /// 页面级"全局禁用样式"开关（顶栏 toggle），开启时禁用所有样式
   final bool globalDisableStyle;
 
-  /// 只读模式（缓存快照页）：隐藏互动入口
-  final bool readOnly;
+  final void Function(PostItem post)? onReply;
+  final void Function(PostItem post)? onRecommend;
+  final void Function(PostCardAction action, PostItem post)? onPopupAction;
 
-  const CommentSection({
+  const CommentPostTile({
     super.key,
-    required this.posts,
-    required this.postKeys,
+    required this.post,
     required this.currentPage,
-    required this.totalPages,
-    required this.pageLoading,
     required this.tid,
     this.opUid = '',
+    this.readOnly = false,
+    this.globalDisableStyle = false,
     this.onReply,
     this.onRecommend,
     this.onPopupAction,
-    this.globalDisableStyle = false,
-    this.readOnly = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (posts.isEmpty && pageLoading) {
-      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
-    }
-    if (posts.isEmpty) return _buildEmpty(context);
-
     final isLoggedIn = context.select<AuthProvider, bool>((a) => a.isLoggedIn);
     final currentUid = context.select<AuthProvider, String>((a) => a.uid);
     final disabledTags = context.select<SettingsProvider, Set<String>>(
       (s) => s.disabledBbcodeTags,
     );
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ...posts.map(
-          (post) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: ThreadPostCard(
-              key: postKeys.putIfAbsent(post.pid, () => GlobalKey()),
-              post: post,
-              index: currentPage,
-              tid: tid,
-              isLiked: false,
-              isLoggedIn: isLoggedIn,
-              currentUid: currentUid,
-              opUid: opUid,
-              globalDisabledTags: disabledTags,
-              globalDisableStyle: globalDisableStyle,
-              readOnly: readOnly,
-              onReply: () => onReply?.call(post),
-              onRecommend: () => onRecommend?.call(post),
-              onPopupAction: (action) => onPopupAction?.call(action, post),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEmpty(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.forum_outlined, size: 40, color: cs.outlineVariant),
-            const SizedBox(height: 8),
-            Text(
-              '暂无评论',
-              style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
-            ),
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: ThreadPostCard(
+        post: post,
+        index: currentPage,
+        tid: tid,
+        isLiked: false,
+        isLoggedIn: isLoggedIn,
+        currentUid: currentUid,
+        opUid: opUid,
+        globalDisabledTags: disabledTags,
+        globalDisableStyle: globalDisableStyle,
+        readOnly: readOnly,
+        onReply: () => onReply?.call(post),
+        onRecommend: () => onRecommend?.call(post),
+        onPopupAction: (action) => onPopupAction?.call(action, post),
       ),
     );
   }
+}
+
+/// 评论列表的渲染参数（窄屏 sliver 与宽屏 ListView 共用同一份）。
+class CommentSectionData {
+  final List<PostItem> posts;
+  final Map<String, GlobalKey> postKeys;
+  final int currentPage;
+  final String tid;
+  final String opUid;
+  final bool readOnly;
+  final bool globalDisableStyle;
+  final void Function(PostItem post)? onReply;
+  final void Function(PostItem post)? onRecommend;
+  final void Function(PostCardAction action, PostItem post)? onPopupAction;
+
+  const CommentSectionData({
+    required this.posts,
+    required this.postKeys,
+    required this.currentPage,
+    required this.tid,
+    this.opUid = '',
+    this.readOnly = false,
+    this.globalDisableStyle = false,
+    this.onReply,
+    this.onRecommend,
+    this.onPopupAction,
+  });
+}
+
+/// 评论区的空态 / 加载态与列表构建。
+///
+/// 评论区按需构建：窄屏用 [sliverList]（嵌进帖子的 CustomScrollView），
+/// 宽屏用 [list]（右栏独立滚动），每项共用 [CommentPostTile]。
+abstract final class CommentSection {
+  CommentSection._();
+
+  static Widget empty() =>
+      const EmptyView(icon: Icons.forum_outlined, text: '暂无评论');
+
+  static Widget loading() => const Padding(
+    padding: EdgeInsets.all(32),
+    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+  );
+
+  static Widget _tile(CommentSectionData data, int index) {
+    final post = data.posts[index];
+    return CommentPostTile(
+      key: data.postKeys.putIfAbsent(post.pid, () => GlobalKey()),
+      post: post,
+      currentPage: data.currentPage,
+      tid: data.tid,
+      opUid: data.opUid,
+      readOnly: data.readOnly,
+      globalDisableStyle: data.globalDisableStyle,
+      onReply: data.onReply,
+      onRecommend: data.onRecommend,
+      onPopupAction: data.onPopupAction,
+    );
+  }
+
+  /// 窄屏：作为帖子 CustomScrollView 的一段 sliver（懒加载）
+  static Widget sliverList(CommentSectionData data) => SliverList.builder(
+    itemCount: data.posts.length,
+    itemBuilder: (_, i) => _tile(data, i),
+  );
+
+  /// 宽屏：评论区自己的滚动列表（懒加载）
+  static Widget list(CommentSectionData data, {ScrollController? controller}) =>
+      ListView.builder(
+        controller: controller,
+        itemCount: data.posts.length,
+        itemBuilder: (_, i) => _tile(data, i),
+      );
 
   /// 评论区头部（标题 + 分页控件 + 刷新）
   static Widget buildHeader({

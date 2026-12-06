@@ -93,14 +93,20 @@ class _ParserRulesSheetState extends State<_ParserRulesSheet> {
   }
 
   Future<void> _copyTemplate() async {
-    final ok = await ClipboardHelper.write(kParserRuleTemplate);
-    showToast(ok ? '规则模板已复制，可发给 AI 参考' : '复制失败，请检查剪贴板权限');
+    await copyWithToast(
+      kParserRuleTemplate,
+      successText: '规则模板已复制，可发给 AI 参考',
+      duration: const Duration(seconds: 2),
+    );
   }
 
   Future<void> _copyRule(ParserRule rule) async {
     final json = const JsonEncoder.withIndent('  ').convert(rule.toJson());
-    final ok = await ClipboardHelper.write(json);
-    showToast(ok ? '规则 JSON 已复制' : '复制失败，请检查剪贴板权限');
+    await copyWithToast(
+      json,
+      successText: '规则 JSON 已复制',
+      duration: const Duration(seconds: 2),
+    );
   }
 
   Future<void> _toggle(ParserRule rule, bool enabled) async {

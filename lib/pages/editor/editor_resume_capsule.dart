@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:mtbbs/core/utils/format/formatters.dart';
 import 'package:mtbbs/models/editor_snapshot.dart';
 import 'package:mtbbs/pages/editor/editor_draft_registry.dart';
 import 'package:mtbbs/widgets/common/app_sheet.dart';
@@ -389,8 +390,7 @@ String _formatTime(DateTime time) {
   final now = DateTime.now();
   final sameDay =
       now.year == time.year && now.month == time.month && now.day == time.day;
-  final hh = time.hour.toString().padLeft(2, '0');
-  final mm = time.minute.toString().padLeft(2, '0');
-  if (sameDay) return '$hh:$mm';
-  return '${time.month}/${time.day} $hh:$mm';
+  final hm = formatHourMinute(time);
+  if (sameDay) return hm;
+  return '${time.month}/${time.day} $hm';
 }

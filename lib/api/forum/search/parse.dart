@@ -72,7 +72,7 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
     };
   }
 
-  final info = parseThreadListInfo(body);
+  final info = parseThreadListInfo(body, doc: doc);
   final threads = info.items;
 
   return {

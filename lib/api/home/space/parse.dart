@@ -57,7 +57,17 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
     }
   }
 
-  return {'success': true, 'profile': profile};
+  return {
+    'success': true,
+    'profile': profile,
+    // 昵称与 uid 都取不到却仍有用户内容 DOM 时，多半是模板结构变了
+    '_health': {
+      'parser': 'space_profile',
+      'missing': (profile['nickname'] == null || profile['nickname'] == '')
+          ? const ['昵称']
+          : const <String>[],
+    },
+  };
 }
 
 /// 解析克米移动模板（`body.pg_space` 下的 `.comiis_space_info`）

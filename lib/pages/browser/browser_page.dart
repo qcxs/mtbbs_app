@@ -10,7 +10,6 @@ import 'package:mtbbs/config/site_config.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/app/runtime/app_capabilities.dart';
 import 'package:mtbbs/core/app/nav/app_page_gate.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/core/app/site/cookie_sync.dart';
 import 'package:mtbbs/core/app/site/session_registry.dart';
 import 'package:mtbbs/core/utils/logger.dart';

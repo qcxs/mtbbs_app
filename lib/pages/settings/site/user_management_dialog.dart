@@ -277,8 +277,11 @@ class UserManagementDialog extends StatelessWidget {
       showToast('没有可导出的账号');
       return;
     }
-    final ok = await ClipboardHelper.write(jsonStr);
-    showToast(ok ? '已导出到剪切板' : '复制到剪切板失败');
+    await copyWithToast(
+      jsonStr,
+      successText: '已导出到剪切板',
+      duration: const Duration(seconds: 2),
+    );
   }
 
   Future<void> _import(BuildContext context, AuthProvider auth) async {

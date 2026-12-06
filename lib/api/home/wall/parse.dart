@@ -2,6 +2,7 @@ import 'package:html/dom.dart' as dom;
 import 'package:mtbbs/api/helpers.dart';
 import 'package:mtbbs/core/app/nav/page_helper.dart';
 import 'package:mtbbs/core/parser/convert/html2bbcode.dart';
+import 'package:mtbbs/core/parser/xml_helper.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/core/utils/format/uid_util.dart';
 
@@ -50,8 +51,7 @@ Map<String, dynamic> parseWallPage(String body, int statusCode) {
   }
 
   // formhash：一页共用一个，发布/回复/编辑/删除都用它
-  final formhash =
-      doc.querySelector('input[name="formhash"]')?.attributes['value'] ?? '';
+  final formhash = formhashFromDoc(doc);
 
   // 顶部留言框存在 = 当前登录用户可以在该墙留言
   final canPost = doc.querySelector('form[id^="quickcommentform_"]') != null;

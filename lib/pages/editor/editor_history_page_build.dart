@@ -503,9 +503,8 @@ extension on _EditorHistoryPageState {
           if (snapshot.content.isNotEmpty)
             TextButton.icon(
               onPressed: () async {
-                final ok = await ClipboardHelper.write(snapshot.content);
-                showToast(
-                  ok ? '已复制' : '复制到剪切板失败',
+                await copyWithToast(
+                  snapshot.content,
                   duration: const Duration(seconds: 1),
                 );
               },

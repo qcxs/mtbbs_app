@@ -4,6 +4,7 @@ import 'package:mtbbs/models/editor_snapshot.dart';
 import 'package:mtbbs/models/browse_record.dart';
 import 'package:mtbbs/models/read_later_item.dart';
 import 'package:mtbbs/core/utils/logger.dart';
+import 'package:mtbbs/core/utils/db/flat_settings_keys.dart';
 
 part 'database_helper_stores.dart';
 part 'database_helper_kv.dart';

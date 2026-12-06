@@ -157,15 +157,12 @@ class _GroupCategoryPageState extends State<GroupCategoryPage> {
         children: [
           Expanded(child: _buildBody()),
           if (!_loading && _error == null && _totalPages > 1)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: PaginationBar(
-                page: _page,
-                totalPages: _totalPages,
-                onGoToPage: (p) {
-                  _fetch(p);
-                },
-              ),
+            BottomPaginationBar(
+              page: _page,
+              totalPages: _totalPages,
+              onGoToPage: (p) {
+                _fetch(p);
+              },
             ),
         ],
       ),

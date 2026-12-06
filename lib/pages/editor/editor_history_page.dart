@@ -9,7 +9,6 @@ import 'package:mtbbs/pages/editor/editor_draft_registry.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/utils/format/formatters.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/widgets/dialog/confirm_dialog.dart';
 import 'package:mtbbs/widgets/layout/page_error_widget.dart';

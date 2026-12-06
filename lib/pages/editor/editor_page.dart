@@ -331,61 +331,20 @@ class _EditorPageState extends State<EditorPage> {
     );
 
     if (restoredData != null) {
-      final media = restoredData.media;
       // 在添加监听前恢复，避免 restoreState 的 notifyListeners 在 initState 里
       // 触发 _setState
-      _images.restoreState(
-        list: media.images,
-        ignoredAids: media.ignoredAids,
-        srcByAid: media.aidToSrc,
-      );
       if (restored is LiveEditorDraft && restored.undoValue != null) {
         _undoController.value = restored.undoValue!;
       }
-
-      final ui = restoredData.ui;
-      _restoredScrollOffset = ui.scrollOffset;
-      _showPreview = ui.showPreview;
-      _showImagePanel = ui.showImagePanel;
-      _dismissedHints.addAll(ui.dismissedHints);
-      _hasEmojiWarning = ui.hasEmojiWarning;
-
-      final baseline = restoredData.baseline;
-      _initialTitle = baseline.initialTitle;
-      _initialContent = baseline.initialContent;
-      _initialPendingAids = Set.of(baseline.initialPendingAids);
-      _lastSavedTitle = baseline.lastSavedTitle;
-      _lastSavedContent = baseline.lastSavedContent;
-      _lastSavedPendingAids = Set.of(baseline.lastSavedPendingAids);
-      _hasUnsavedChanges = baseline.hasUnsavedChanges;
-
-      // 附件列表与 [attach] 预览映射一并恢复：恢复后不再请求附件接口
-      _attachmentList = List<Map<String, dynamic>>.from(media.attachments);
-      _aidToAttachment = {
-        for (final e in media.aidToAttachment.entries)
-          e.key: Map<String, String>.from(e.value),
-      };
-      _attachmentSheetDataNotifier.value = _AttachmentSheetData(
-        _attachmentList,
-        false,
+      // 与「历史快照恢复」共用同一份逐字段搬运（媒体 / 界面 / 基线）。
+      // 初始化阶段 session 已由 EditorSession.fromState 构造好，无需再写；
+      // 滚动留到首帧后再恢复。
+      _applyDraftData(
+        restoredData,
+        applySession: false,
+        scrollAfterFrame: false,
+        baselineFallback: false,
       );
-
-      // 光标 / 选区（越界时丢弃）
-      final base = ui.selectionBase;
-      final extent = ui.selectionExtent;
-      final textLength = _session.contentCtl.text.length;
-      if (base != null &&
-          extent != null &&
-          base >= 0 &&
-          extent >= 0 &&
-          base <= textLength &&
-          extent <= textLength) {
-        _session.contentCtl.selection = TextSelection(
-          baseOffset: base,
-          extentOffset: extent,
-        );
-      }
-
       _loadingPage = false;
       _pageError = null;
       _loadingQuoted = false;

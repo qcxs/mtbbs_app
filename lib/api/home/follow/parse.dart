@@ -1,6 +1,7 @@
 import 'package:html/dom.dart' as dom;
 import 'package:mtbbs/api/helpers.dart';
 import 'package:mtbbs/core/app/nav/page_helper.dart';
+import 'package:mtbbs/core/parser/xml_helper.dart';
 import 'package:mtbbs/core/utils/format/uid_util.dart';
 
 /// 关注/粉丝列表响应解析
@@ -244,8 +245,7 @@ String _hashOf(String href) {
 }
 
 /// 页面内隐藏表单的全局 formhash（移动模板资料页无此输入框）。
-String _formhashIn(dom.Document doc) =>
-    doc.querySelector('input[name="formhash"]')?.attributes['value'] ?? '';
+String _formhashIn(dom.Document doc) => formhashFromDoc(doc);
 
 /// 内联样式是否为可见（Discuz 用 `style="display: none"` 切换两个按钮容器）。
 bool _isVisible(dom.Element el) {

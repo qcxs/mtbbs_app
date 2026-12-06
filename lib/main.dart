@@ -40,7 +40,6 @@ import 'package:mtbbs/core/app/runtime/desktop_window.dart';
 import 'package:mtbbs/core/utils/ui/app_fonts.dart';
 import 'package:mtbbs/core/utils/cache_utils.dart';
 import 'package:mtbbs/core/utils/logger.dart';
-import 'package:mtbbs/core/utils/ui/max_screen_size.dart';
 import 'package:mtbbs/mcp/mcp.dart';
 import 'package:mtbbs/pages/editor/editor_resume_capsule.dart';
 import 'package:mtbbs/pages/editor/editor_window_close_guard.dart';
@@ -71,9 +70,6 @@ void main() async {
   if (Platform.isWindows) {
     HttpOverrides.global = _WindowsCertOverride();
   }
-
-  // Android 折叠屏/自由窗口/分屏尺寸检测（原生侧缓存物理最大屏）
-  await MaxScreenSize.init();
 
   // 可选能力注册表：先按平台给出默认值，运行时插件缺失时由适配器再关闭。
   AppCapabilities.init();
@@ -201,29 +197,28 @@ void main() async {
   });
 
   final history = HistoryProvider();
-  await history.load();
-  // 同步最大记录数
-  history.setMaxCount(settings.historyMaxCount);
-
   final searchHistory = SearchHistoryProvider();
-  await searchHistory.load();
-
   final readLater = ReadLaterProvider();
-  await readLater.load();
-
   // 解析规则要在任何网络解析前进入内存：`parseWithLog` 的命中判定是同步的。
   // 加载失败只按「无规则」运行，不影响内置解析。
-  await ParserRuleStore.instance.load();
-
+  // 下面几项互不依赖（各自读自己的 sembast store），并发加载省首帧时间。
   final editorHistory = EditorHistoryProvider();
   // 同步编辑器配置到 EditorHistoryProvider
   editorHistory.minSnapshotWordCount = settings.minSnapshotWordCount;
   editorHistory.autoSaveInterval = Duration(seconds: settings.autoSaveInterval);
   editorHistory.maxAutoSnapshots = settings.maxAutoSnapshots;
-  await editorHistory.cleanup(); // 清理过期会话
 
-  // 预加载帖子预览缓存，避免重启后首次访问走网络
-  await PostPreviewManager.instance.init();
+  await Future.wait([
+    history.load(),
+    searchHistory.load(),
+    readLater.load(),
+    ParserRuleStore.instance.load(),
+    editorHistory.cleanup(), // 清理过期会话
+    // 预加载帖子预览缓存，避免重启后首次访问走网络
+    PostPreviewManager.instance.init(),
+  ]);
+  // 同步最大记录数
+  history.setMaxCount(settings.historyMaxCount);
 
   // 根据设置初始化路由（默认启动 Tab）
   final router = buildRouter(
@@ -391,25 +386,37 @@ class MyApp extends StatelessWidget {
       ],
       child: Builder(
         builder: (context) {
-          final s = context.watch<SettingsProvider>();
+          // 只订阅真正影响 ThemeData 的三项：否则任意设置变更（改一个 BBCode
+          // 开关、首页区块顺序…）都会重算两套配色并重建 MaterialApp 子树。
+          final themeCfg =
+              context.select<
+                SettingsProvider,
+                ({Color seed, bool pureBlack, ThemeMode mode})
+              >(
+                (s) => (
+                  seed: s.seedColor,
+                  pureBlack: s.isPureBlackTheme,
+                  mode: s.themeMode,
+                ),
+              );
           // errorKey 固定为 M3 标准错误红，保证"删除/危险"等红色语义
           // 不随用户 seedColor 漂移（flex_seed_scheme 默认从 primaryKey 派生）
           const errorSeed = Color(0xFFB3261E);
           final schemeLight = SeedColorScheme.fromSeeds(
-            primaryKey: s.seedColor,
+            primaryKey: themeCfg.seed,
             errorKey: errorSeed,
             variant: FlexSchemeVariant.material3Legacy,
             brightness: Brightness.light,
           );
           var schemeDark = SeedColorScheme.fromSeeds(
-            primaryKey: s.seedColor,
+            primaryKey: themeCfg.seed,
             errorKey: errorSeed,
             variant: FlexSchemeVariant.material3Legacy,
             brightness: Brightness.dark,
           );
 
           // 纯黑主题：覆盖 surface 系列色为纯黑/近黑
-          if (s.isPureBlackTheme) {
+          if (themeCfg.pureBlack) {
             schemeDark = schemeDark.copyWith(
               surface: Colors.black,
               surfaceContainerLowest: Colors.black,
@@ -426,7 +433,7 @@ class MyApp extends StatelessWidget {
             scaffoldMessengerKey: rootScaffoldMessengerKey,
             theme: _buildThemeData(schemeLight),
             darkTheme: _buildThemeData(schemeDark),
-            themeMode: s.themeMode,
+            themeMode: themeCfg.mode,
             // 中文本地化：Material/Cupertino 内置文案（文本选择菜单、日期选择器、
             // 语义标签等）跟随此配置。不配时回落到 DefaultMaterialLocalizations
             // ——只有英文，且与系统语言无关。

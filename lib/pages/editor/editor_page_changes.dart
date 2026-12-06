@@ -10,12 +10,23 @@ extension on _EditorPageState {
     // 因此只有文本真的变了才重建；选区变化只刷新预览高亮（防抖）。
     final title = _session.titleCtl.text;
     final content = _session.contentCtl.text;
-    final textChanged = content != _lastSeenText || title != _lastSeenTitle;
-    if (textChanged) {
+    final titleChanged = title != _lastSeenTitle;
+    final contentChanged = content != _lastSeenText;
+    if (titleChanged || contentChanged) {
       _lastSeenTitle = title;
-      _setState(() {});
+      final wasDirty = _hasUnsavedChanges;
+      final hadWarning = _hasEmojiWarning;
       _updateHasChanges();
       _updateEmojiWarning();
+      // 正文变化不再无条件整页重建：打字过程中"_hasUnsavedChanges /
+      // _hasEmojiWarning"通常不变，工具栏、预览、标记槽无需每键重算
+      // （预览由 _schedulePreviewUpdate 的 300ms 防抖经 ValueNotifier 驱动）。
+      // 标题变化仍重建：页内按钮/文案会读标题。
+      if (titleChanged ||
+          wasDirty != _hasUnsavedChanges ||
+          hadWarning != _hasEmojiWarning) {
+        _setState(() {});
+      }
       _resetAutoSaveTimer();
     }
     // 选区变化也要让预览高亮跟上（拖选时手柄位置由框架自己管）

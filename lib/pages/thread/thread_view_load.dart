@@ -23,6 +23,57 @@ extension on _ThreadViewPageState {
     return 1;
   }
 
+  /// 拉取一页帖子详情（统一入口：表情预加载、成功判定、模型转换、解析健康）。
+  ///
+  /// 四条路径（初始加载 / 翻页 / 下拉刷新 / 编辑后刷新主帖）只有"失败后怎么
+  /// 处置"不同，请求与转换必须同源——否则成功判定、`_parseIssue` 写入会各写
+  /// 一份（刷新曾因此丢掉解析告警，编辑后刷新则静默返回）。
+  Future<({bool ok, String error, ThreadViewData? data, ParseIssue? issue})>
+  _fetchThreadPage(int page) async {
+    try {
+      // 确保表情已加载，帖子内容里的表情才能还原为 [呵呵] 文本
+      await EmojiService().load();
+      final raw = await detail_api.getThreadDetail(
+        _dio,
+        tid: widget.tid,
+        page: page,
+        authorid: widget.authorid,
+      );
+      if (raw['success'] != true) {
+        return (
+          ok: false,
+          error: raw['message']?.toString() ?? '加载失败',
+          data: null,
+          issue: null,
+        );
+      }
+      final data = ThreadViewData.fromMap(raw, widget.tid);
+      final issue = ParseIssue.tryFromResult(
+        raw,
+        path: '/forum.php?mod=viewthread',
+        host: _session.host,
+      );
+      return (ok: true, error: '', data: data, issue: issue);
+    } catch (e) {
+      final msg = e.toString();
+      final clean = msg.startsWith('Exception: ') ? msg.substring(11) : msg;
+      AppLogger.w('PAGE', 'thread page $page fetch error: $clean');
+      return (ok: false, error: clean, data: null, issue: null);
+    }
+  }
+
+  /// 丢弃已不在任何已加载页里的 GlobalKey。
+  ///
+  /// 评论区改成懒加载后 key 表仍按 pid 累积；翻页/刷新不断替换页数据时
+  /// 不清理会一直持有旧楼层的 GlobalKey（内存只增不减）。
+  void _prunePostKeys() {
+    final alive = <String>{
+      for (final page in _commentPages.values)
+        for (final post in page) post.pid,
+    };
+    _postKeys.removeWhere((pid, _) => !alive.contains(pid));
+  }
+
   /// 初始加载
   Future<void> _loadInitial() async {
     _setState(() {
@@ -38,32 +89,19 @@ extension on _ThreadViewPageState {
         targetPage = await _resolveRedirectPage();
         pidMode = true;
       }
-      // 确保表情已加载，帖子内容里的表情才能还原为 [呵呵] 文本
-      await EmojiService().load();
-      final page1Result = await detail_api.getThreadDetail(
-        _dio,
-        tid: widget.tid,
-        page: 1,
-        authorid: widget.authorid,
-      );
-      if (page1Result['success'] != true) {
-        throw Exception(page1Result['message']?.toString() ?? '加载失败');
-      }
-      final page1Data = ThreadViewData.fromMap(page1Result, widget.tid);
+      final fetched = await _fetchThreadPage(1);
+      if (!fetched.ok) throw Exception(fetched.error);
+      final d = fetched.data!;
       if (!mounted) return;
-      final d = page1Data;
       _totalPages = d.totalPages;
       _data = d;
       _liked = d.mainPost?.isLiked ?? false;
-      _parseIssue = ParseIssue.tryFromResult(
-        page1Result,
-        path: '/forum.php?mod=viewthread',
-        host: _session.host,
-      );
+      _parseIssue = fetched.issue;
 
       final title = d.title.isNotEmpty ? d.title : '帖子${widget.tid}';
 
       _commentPages[1] = List<PostItem>.from(d.posts);
+      _prunePostKeys();
       _currentPage = targetPage.clamp(1, _totalPages);
       _mainPostLoaded = _currentPage == 1;
       // 页码确定后再记录：初始进入非第 1 页时，历史与「稍后再看」都要落正确页码
@@ -112,26 +150,20 @@ extension on _ThreadViewPageState {
       _pageLoading = true;
     });
     try {
-      await EmojiService().load();
-      final raw = await detail_api.getThreadDetail(
-        _dio,
-        tid: widget.tid,
-        page: page,
-        authorid: widget.authorid,
-      );
-      if (raw['success'] != true) {
-        throw Exception(raw['message']?.toString() ?? '加载失败');
-      }
-      final data = ThreadViewData.fromMap(raw, widget.tid);
+      final fetched = await _fetchThreadPage(page);
       if (!mounted) return false;
-      final issue = ParseIssue.tryFromResult(
-        raw,
-        path: '/forum.php?mod=viewthread',
-        host: _session.host,
-      );
+      if (!fetched.ok) {
+        _setState(() {
+          _pageLoading = false;
+        });
+        return false;
+      }
+      final data = fetched.data!;
+      final issue = fetched.issue;
       final oldTotalPages = _totalPages;
       final actualPage = data.currentPage;
       _commentPages[actualPage] = List<PostItem>.from(data.posts);
+      _prunePostKeys();
       if (switchPage) {
         _currentPage = actualPage;
         // 任意翻页路径（上下页 / 跳页 / 楼层跳转）都在页码落地后同步进度
@@ -238,29 +270,23 @@ extension on _ThreadViewPageState {
     }
     AppLogger.i('PAGE', 'refresh: page1 + page$_currentPage');
     // 先请求第 1 页（主帖 + 第 1 页评论），成功才整体替换，失败保留旧内容
-    try {
-      await EmojiService().load();
-      final raw = await detail_api.getThreadDetail(
-        _dio,
-        tid: widget.tid,
-        page: 1,
-        authorid: widget.authorid,
-      );
-      if (raw['success'] != true) {
-        throw Exception(raw['message']?.toString() ?? '加载失败');
-      }
-      if (!mounted) return;
-      final d = ThreadViewData.fromMap(raw, widget.tid);
+    final fetched = await _fetchThreadPage(1);
+    if (fetched.ok && mounted) {
+      final d = fetched.data!;
       _setState(() {
         _commentPages[1] = List<PostItem>.from(d.posts);
+        _prunePostKeys();
         _totalPages = d.totalPages;
         _data = d;
         _liked = d.mainPost?.isLiked ?? false;
+        // 刷新同样要更新解析告警：页面结构变了但只刷新不重进时，
+        // 旧实现会保留上一次的结论（曾经把这里漏掉）
+        _parseIssue = fetched.issue;
       });
       _writeAutoCache(d);
       AppLogger.i('PAGE', 'refresh page1 ok (${d.posts.length} posts)');
-    } catch (e) {
-      AppLogger.w('PAGE', 'refresh page1 failed: $e');
+    } else if (!fetched.ok) {
+      AppLogger.w('PAGE', 'refresh page1 failed: ${fetched.error}');
     }
     // 当前不在第 1 页时，强制刷新当前评论页（需要时由 _loadCommentPage 自行合并）
     if (_currentPage != 1 && mounted) {

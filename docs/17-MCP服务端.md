@@ -95,7 +95,7 @@ lib/mcp/
 |---|---|---|
 | `list_parser_targets` | ✗ | 可替换目标、生效规则、已捕获页面、最近解析告警 |
 | `get_last_page_capture` | ✗ | 取 App 最近一次为该目标抓到的真实 HTML（内存，按目标 + 站点保留最后一份） |
-| `fetch_parser_page` | ✓ | 用当前登录态重抓页面；**只允许当前站点**（同源校验，防 SSRF） |
+| `fetch_parser_page` | ✓ | 用当前登录态重抓页面；**只允许当前站点**（同源校验，防 SSRF），且只放行列表/帖子结构页 |
 | `test_parser_rule` | ✗ | 用规则试解析传入 HTML 或最近捕获，返回条目数/样例/分页/健康告警 |
 | `propose_parser_rule` | ✗ | 校验并提交**内存候选**；有捕获时先试解析，0 条直接拒绝 |
 | `list_parser_rules` | ✗ | 生效规则 + 待确认候选（不含 HTML） |
@@ -105,6 +105,7 @@ lib/mcp/
 - **AI 只能提议**：候选只进内存、不落盘、不生效；用户在「设置 → 开发者选项 → 解析规则」点「应用」才写入规则库。
 - **捕获只在内存**：`ParserCaptureStore` 每目标 + 站点一份、单页 20 万字符，重启清空；出站前擦除 `formhash` / `sid` / `auth` / `hash` 并截断（上限 6 万）。
 - **同源限制**：`fetch_parser_page` 只允许当前站点 host；跨站点请用户先在 App 内切换。
+- **页面类型白名单**：只放行列表/帖子结构页——`/forum.php?mod=forumdisplay|viewthread|guide`、`/search.php`、`/home.php?mod=space&do=thread|profile`、伪静态 `/forum-*` `/thread-*`。私信（`do=pm`）、账号设置（`mod=spacecp`）、后台等一律拒绝，避免"只读工具"抓到用户私密页。
 - **脚本规则**：`test_parser_rule` / `propose_parser_rule` 接受带 `script` 的规则（QuickJS 沙箱）；无 JS 引擎的平台（鸿蒙）返回 `stage=platform`，提示改用声明式规则。
 - 规则失效（root/items 不命中、HTTP 错误）时自动回退内置解析，并记一条解析诊断。
 

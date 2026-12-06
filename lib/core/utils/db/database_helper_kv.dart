@@ -15,7 +15,17 @@ extension DatabaseHelperKv on DatabaseHelper {
   }
 
   /// 写入字符串设置项
+  ///
+  /// 只服务于"非用户设置"的运行时数据（mcp* / window* 等）；用户设置请走
+  /// `SettingsRepository`（docs/04）。未登记前缀只告警不阻断，避免历史键写失败。
   Future<void> setSetting(String key, String value) async {
+    if (!FlatSettingsKeys.isAllowed(key)) {
+      AppLogger.w(
+        'DB',
+        '扁平设置键「$key」不在已登记命名空间（${FlatSettingsKeys.prefixes.join('* / ')}*）；'
+        '用户设置请走 SettingsRepository（docs/04）',
+      );
+    }
     final db = await database;
     await _settingsStore.record(key).put(db, {'value': value});
   }

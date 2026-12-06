@@ -379,7 +379,9 @@ extension on _UserProfilePageState {
               bbcode: sig,
               fontSize: 14,
               disabledTags: const {},
-              autoDetectUrls: true,
+              autoDetectUrls: context.select<SettingsProvider, bool>(
+                (s) => s.autoDetectUrls,
+              ),
             ),
         ],
       ),

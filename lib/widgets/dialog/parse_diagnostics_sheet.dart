@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/core/parser/parse_diagnostics.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
+import 'package:mtbbs/core/utils/format/formatters.dart';
 import 'package:mtbbs/widgets/common/app_sheet.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/widgets/dialog/parser_rules_sheet.dart';
@@ -24,14 +24,16 @@ class _ParseDiagnosticsSheet extends StatefulWidget {
 
 class _ParseDiagnosticsSheetState extends State<_ParseDiagnosticsSheet> {
   Future<void> _copy(ParseIssue issue) async {
-    final ok = await ClipboardHelper.write(issue.toDiagnosticText());
-    showToast(ok ? '诊断信息已复制' : '复制失败，请检查剪贴板权限');
+    await copyWithToast(
+      issue.toDiagnosticText(),
+      successText: '诊断信息已复制',
+      duration: const Duration(seconds: 2),
+    );
   }
 
   String _timeOf(ParseIssue issue) {
     final t = issue.time.toLocal();
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
+    return '${formatMonthDay(t)} ${formatHourMinuteSecond(t)}';
   }
 
   @override

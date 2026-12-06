@@ -98,23 +98,10 @@ extension on BBCode2Html {
   }
 
   String _renderTd(String content) {
-    // 递归转换 td 内嵌套的 [table]
-    final inner = _convertTables(content);
-    // 检测 td 内容是否被 <div align="XXX">...</div> 包裹，
-    // 将 text-align 直接挂到 td 上（td 是表格单元格，块级元素在其中的
-    // 对齐交给单元格自身的 text-align 处理更可靠）
-    final trimmed = inner.trim();
-    if (trimmed.startsWith('<div align="') && trimmed.endsWith('</div>')) {
-      final attrMatch = RegExp(
-        r'^<div\s+align="([^"]+)"\s*>',
-      ).firstMatch(trimmed);
-      if (attrMatch != null) {
-        final align = attrMatch.group(1)!;
-        final innermost = trimmed.substring(attrMatch.end, trimmed.length - 6);
-        return '<td style="text-align:$align">$innermost</td>';
-      }
-    }
-    return '<td>$inner</td>';
+    // 递归转换 td 内嵌套的 [table]。
+    // 单元格对齐由内层 [align] 转出的 `style="text-align:…"` 自然生效，
+    // 不再单独识别 `<div align>`（那是 flutter_html 时代的写法，早已不产出）。
+    return '<td>${_convertTables(content)}</td>';
   }
 }
 

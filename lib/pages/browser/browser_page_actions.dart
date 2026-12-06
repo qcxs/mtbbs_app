@@ -308,13 +308,11 @@ extension _BrowserPageActions on _BrowserPageState {
   // ==================== 更多菜单操作 ====================
 
   Future<void> _copyUrl() async {
-    final ok = await ClipboardHelper.write(_currentUrl);
-    if (mounted) {
-      showToast(
-        ok ? '链接已复制' : '复制到剪切板失败',
-        duration: const Duration(seconds: 1),
-      );
-    }
+    await copyWithToast(
+      _currentUrl,
+      successText: '链接已复制',
+      duration: const Duration(seconds: 1),
+    );
   }
 
   Future<void> _openInExternalBrowser() async {

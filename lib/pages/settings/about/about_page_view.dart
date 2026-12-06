@@ -52,13 +52,11 @@ extension on _AboutPageState {
                 icon: const Icon(Icons.copy, size: 18),
                 tooltip: '复制地址',
                 onPressed: () async {
-                  final ok = await ClipboardHelper.write(AboutPage.repoUrl);
-                  if (context.mounted) {
-                    showToast(
-                      ok ? '仓库地址已复制' : '复制到剪切板失败',
-                      duration: const Duration(seconds: 1),
-                    );
-                  }
+                  await copyWithToast(
+                    AboutPage.repoUrl,
+                    successText: '仓库地址已复制',
+                    duration: const Duration(seconds: 1),
+                  );
                 },
               ),
             ),

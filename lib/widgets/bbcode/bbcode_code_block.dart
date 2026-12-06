@@ -7,7 +7,6 @@ import 'package:re_highlight/re_highlight.dart';
 import 'package:re_highlight/languages/all.dart';
 import 'package:mtbbs/config/app_typography.dart';
 import 'package:mtbbs/config/brand_colors.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/platform/optional/file_save.dart';
 import 'package:mtbbs/widgets/bbcode/code_highlight_languages.dart';
 import 'package:mtbbs/widgets/bbcode/code_language_picker_sheet.dart';

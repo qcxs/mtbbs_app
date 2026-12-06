@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/config/app_typography.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
+import 'package:mtbbs/core/utils/format/formatters.dart';
 import 'package:mtbbs/mcp/mcp.dart';
 import 'package:mtbbs/mcp/tools/mcp_tool_definition.dart';
 import 'package:mtbbs/mcp/tools/mcp_tool_registry.dart';
@@ -297,25 +297,21 @@ String _auditText() {
       .take(8)
       .map(
         (e) =>
-            '${_hhmmss(e.time)}  ${e.tool}  '
+            '${formatHourMinuteSecond(e.time)}  ${e.tool}  '
             '${e.ok ? '成功 ${e.elapsedMs}ms' : '失败：${e.error ?? '未知错误'}'}',
       )
       .join('\n');
 }
 
-String _hhmmss(DateTime t) =>
-    '${t.hour.toString().padLeft(2, '0')}:'
-    '${t.minute.toString().padLeft(2, '0')}:'
-    '${t.second.toString().padLeft(2, '0')}';
-
 String _formatTime(DateTime t) =>
-    '${t.year}/${t.month}/${t.day} '
-    '${t.hour.toString().padLeft(2, '0')}:'
-    '${t.minute.toString().padLeft(2, '0')}';
+    '${t.year}/${t.month}/${t.day} ${formatHourMinute(t)}';
 
 Future<void> _copy(String text, String toast) async {
-  final ok = await ClipboardHelper.write(text);
-  showToast(ok ? toast : '复制到剪切板失败');
+  await copyWithToast(
+    text,
+    successText: toast,
+    duration: const Duration(seconds: 2),
+  );
 }
 
 /// 开启「允许非本机连接」前的风险确认（返回 true = 继续开启）。

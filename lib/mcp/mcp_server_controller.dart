@@ -203,7 +203,20 @@ class McpServerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setEnabled(bool value) async {
+  /// 启停 / 重启串行化。
+  ///
+  /// 并发触发 setEnabled / setPort / setAllowRemote 时，若各自独立走
+  /// stop→start，会双绑端口（第二个 listen 失败）或把成功状态覆盖成假 error。
+  Future<void>? _pending;
+
+  Future<void> _serialize(Future<void> Function() action) {
+    final prev = _pending ?? Future<void>.value();
+    final next = prev.then((_) => action());
+    _pending = next.then((_) {}, onError: (_) {});
+    return next;
+  }
+
+  Future<void> setEnabled(bool value) => _serialize(() async {
     if (_enabled == value) return;
     _enabled = value;
     await _db.setSettingBool(_kEnabled, value);
@@ -213,7 +226,7 @@ class McpServerController extends ChangeNotifier {
     } else {
       await stop();
     }
-  }
+  });
 
   Future<void> start() async {
     if (_server != null) return;
@@ -345,7 +358,7 @@ class McpServerController extends ChangeNotifier {
   // ==================== 配置写入 ====================
 
   /// 端口变更：运行中则重启服务
-  Future<void> setPort(int value) async {
+  Future<void> setPort(int value) => _serialize(() async {
     final next = value.clamp(minPort, maxPort);
     if (next == _port) return;
     _port = next;
@@ -355,12 +368,12 @@ class McpServerController extends ChangeNotifier {
       await stop();
       await start();
     }
-  }
+  });
 
   /// 是否允许非本机（局域网）连接。
   ///
   /// 变更监听地址需重建 socket，故运行中会**重启服务**；令牌 / 能力开关不受影响。
-  Future<void> setAllowRemote(bool value) async {
+  Future<void> setAllowRemote(bool value) => _serialize(() async {
     if (_allowRemote == value) return;
     _allowRemote = value;
     await _db.setSettingBool(_kAllowRemote, value);
@@ -369,7 +382,7 @@ class McpServerController extends ChangeNotifier {
       await stop();
       await start();
     }
-  }
+  });
 
   /// 允许 AI 跨站点访问。
   ///

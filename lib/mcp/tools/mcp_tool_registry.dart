@@ -36,6 +36,9 @@ class McpToolRegistry {
   /// 单次工具调用的硬超时（防止 AI 侧挂死拖住 App）
   static const Duration callTimeout = Duration(seconds: 30);
 
+  /// 错峰排队上限（不计入 [callTimeout]，但必须封顶）
+  static const Duration queueTimeout = Duration(seconds: 10);
+
   /// 创建 MCP Server 实例。
   ///
   /// **关闭的分组依然注册**：工具表保持稳定，客户端（Trae/Claude 等）
@@ -212,14 +215,34 @@ class McpToolRegistry {
 
     // 会真正发请求的工具先过全局错峰队列：AI 可能并发调用多个工具，
     // 这里逐个放行，避免短时间打出一串请求被站点风控。
-    // 排队等待不计入下面的执行超时（本地工具不排队，立即执行）。
-    if (def.network) await enqueueStagger().ready;
+    // 排队等待不计入下面的执行超时，但必须有上限：队列异常时不能让
+    // 客户端无限挂起（否则"30 秒硬超时"对外根本不成立）。
+    if (def.network) {
+      final slot = enqueueStagger();
+      try {
+        await slot.ready.timeout(queueTimeout);
+      } on TimeoutException {
+        slot.cancel();
+        return _fail(
+          def.name,
+          sw,
+          '请求排队超过 ${queueTimeout.inSeconds} 秒（错峰队列拥堵），请稍后重试。',
+          auditError: '排队超时',
+        );
+      }
+    }
 
     try {
+      final activeScope = scope;
       final raw = await runWithRequestContext(
         browseMode: browseMode,
-        site: scope?.requestSite,
-        body: () => def.run(args).timeout(callTimeout),
+        site: activeScope?.requestSite,
+        // 作用域必须进 Zone：工具层读 McpScope.effectiveDio/effectiveHost，
+        // 不激活就会静默退回全局单例（跨站点/换账号参数形同虚设）。
+        body: () {
+          final exec = () => def.run(args).timeout(callTimeout);
+          return activeScope == null ? exec() : activeScope.activate(exec);
+        },
       );
       final safe = McpSanitizer.sanitize(raw);
       return _ok(def.name, safe, sw);

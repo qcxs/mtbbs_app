@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:mtbbs/api/helpers.dart';
 import 'package:mtbbs/api/home/favorite/http.dart' as http;
 import 'package:mtbbs/api/home/favorite/parse.dart' as parse;
+import 'package:mtbbs/core/parser/xml_helper.dart';
 
 /// 收藏 API 导出
 
@@ -59,6 +60,4 @@ Future<Map<String, dynamic>> deleteFavorite(
 }
 
 /// 从页面 HTML 提取全局 formhash（Discuz CSRF 令牌隐藏 input）
-String _extractFormhash(String html) =>
-    RegExp(r'name="formhash"\s+value="([^"]+)"').firstMatch(html)?.group(1) ??
-    '';
+String _extractFormhash(String html) => formhashFromHtml(html);

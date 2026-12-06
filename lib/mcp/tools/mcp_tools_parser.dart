@@ -1,16 +1,15 @@
 import 'package:dio/dio.dart';
 import 'package:mcp_dart/mcp_dart.dart';
 import 'package:mtbbs/core/app/runtime/app_capabilities.dart';
-import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/parser/parse_diagnostics.dart';
 import 'package:mtbbs/core/parser/rules/parser_capture.dart';
 import 'package:mtbbs/core/parser/rules/parser_rule.dart';
 import 'package:mtbbs/core/parser/rules/parser_rule_store.dart';
 import 'package:mtbbs/core/parser/rules/rule_override.dart';
 import 'package:mtbbs/mcp/mcp_sanitizer.dart';
+import 'package:mtbbs/mcp/mcp_scope.dart';
 import 'package:mtbbs/mcp/mcp_types.dart';
 import 'package:mtbbs/mcp/tools/mcp_tool_definition.dart';
-import 'package:mtbbs/services/api_service.dart';
 
 /// 解析实验室（`McpToolGroup.parserLab`）。
 ///
@@ -27,7 +26,7 @@ List<McpToolDefinition> parserLabTools() => [
     properties: const {},
     network: false,
     run: (args) async {
-      final host = SiteStore.instance.host;
+      final host = McpScope.effectiveHost;
       final latest = ParseDiagnostics.instance.latest;
       return {
         'site': host,
@@ -95,7 +94,7 @@ List<McpToolDefinition> parserLabTools() => [
       );
       final capture = ParserCaptureStore.instance.lastFor(
         target,
-        SiteStore.instance.host,
+        McpScope.effectiveHost,
       );
       if (capture == null) {
         return {
@@ -113,7 +112,9 @@ List<McpToolDefinition> parserLabTools() => [
     name: 'fetch_parser_page',
     group: McpToolGroup.parserLab,
     description:
-        '用 App 当前站点与登录态抓取一个页面 HTML（仅允许当前站点），'
+        '用 App 当前站点与登录态抓取一个页面 HTML（仅允许当前站点，'
+        '且只放行列表/帖子结构页：forumdisplay、viewthread、guide、'
+        'search.php、space 的 thread/profile、伪静态 forum-*/thread-*），'
         '用于规则试验或验证改版后的结构。传 target 时同时写入该目标的捕获缓存。',
     properties: {
       'url': JsonSchema.string(
@@ -143,9 +144,10 @@ List<McpToolDefinition> parserLabTools() => [
       final target = McpArgs.str(args, 'target');
       if (target.isNotEmpty) _requireTarget(args);
 
-      final base = Uri.parse(SiteStore.instance.baseUrl);
+      final base = Uri.parse(McpScope.effectiveBaseUrl);
       final uri = _sameSiteUri(raw, base);
-      final resp = await ApiService().dio.get<String>(
+      _assertParserLabPage(uri);
+      final resp = await McpScope.effectiveDio.get<String>(
         uri.toString(),
         options: Options(
           responseType: ResponseType.plain,
@@ -250,7 +252,7 @@ List<McpToolDefinition> parserLabTools() => [
       } else {
         final capture = ParserCaptureStore.instance.lastFor(
           target,
-          SiteStore.instance.host,
+          McpScope.effectiveHost,
         );
         if (capture == null) {
           return {
@@ -270,7 +272,7 @@ List<McpToolDefinition> parserLabTools() => [
           rule: rule,
           html: html,
           statusCode: 200,
-          origin: SiteStore.instance.baseUrl,
+          origin: McpScope.effectiveBaseUrl,
         );
         return {
           'ok': true,
@@ -334,7 +336,7 @@ List<McpToolDefinition> parserLabTools() => [
       // 有捕获就先跑一遍：避免把明显无效的规则推给用户
       final capture = ParserCaptureStore.instance.lastFor(
         target,
-        SiteStore.instance.host,
+        McpScope.effectiveHost,
       );
       var verified = false;
       if (capture != null) {
@@ -343,7 +345,7 @@ List<McpToolDefinition> parserLabTools() => [
             rule: rule,
             html: capture.html,
             statusCode: 200,
-            origin: SiteStore.instance.baseUrl,
+            origin: McpScope.effectiveBaseUrl,
           );
           final count = preview['count'] as int;
           if (count == 0) {
@@ -380,7 +382,7 @@ List<McpToolDefinition> parserLabTools() => [
     properties: const {},
     network: false,
     run: (args) async => {
-      'site': SiteStore.instance.host,
+      'site': McpScope.effectiveHost,
       'active': [
         for (final rule in ParserRuleStore.instance.rules) _ruleBrief(rule),
       ],
@@ -482,4 +484,44 @@ Uri _sameSiteUri(String raw, Uri base) {
     );
   }
   return uri;
+}
+
+/// 解析实验室只放行的页面类型（列表 / 帖子结构）。
+///
+/// 实验室的用途是"看到真实 HTML 调选择器"，不需要私密页；放行整站会让
+/// 只读工具能抓到私信（`do=pm`）、账号设置（`mod=spacecp`）等（docs/17）。
+const Set<String> _labAllowedMods = {'forumdisplay', 'viewthread', 'guide'};
+
+void _assertParserLabPage(Uri uri) {
+  final path = uri.path.toLowerCase();
+  final mod = _queryValue(uri, 'mod');
+  final action = _queryValue(uri, 'do');
+  // 兼容子目录安装（如 /bbs/forum.php）与伪静态（/thread-123-1-1.html）
+  final pseudoStatic = RegExp(r'/(forum|thread)-\d+').hasMatch(path);
+  final allowed = pseudoStatic ||
+      (path.endsWith('/forum.php') && _labAllowedMods.contains(mod)) ||
+      path.endsWith('/search.php') ||
+      (path.endsWith('/home.php') &&
+          mod == 'space' &&
+          (action == 'thread' || action == 'profile'));
+  if (!allowed) {
+    throw ArgumentError(
+      'fetch_parser_page 只允许列表/帖子结构页：'
+      '/forum.php?mod=forumdisplay|viewthread|guide、/search.php、'
+      '/home.php?mod=space&do=thread|profile、伪静态 /forum-* /thread-*；'
+      '收到 ${uri.path}${uri.query.isEmpty ? '' : '?${uri.query}'}',
+    );
+  }
+}
+
+/// 从 query 串取参数（不用 [Uri.queryParameters]：GBK 站点会抛解码异常，docs/07 #111）
+String _queryValue(Uri uri, String name) {
+  for (final part in uri.query.split('&')) {
+    final i = part.indexOf('=');
+    if (i <= 0) continue;
+    if (part.substring(0, i).toLowerCase() == name) {
+      return part.substring(i + 1).toLowerCase();
+    }
+  }
+  return '';
 }

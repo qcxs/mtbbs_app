@@ -16,58 +16,22 @@ Future<Map<String, dynamic>> uploadImage(
   required String uid,
   required String uploadHash,
 }) async {
-  final formData = FormData.fromMap({
-    'Filedata': await MultipartFile.fromFile(
-      file.path,
-      // 用 path 包的 basename：Windows 路径是 `\`，split('/') 会把整条路径
-      // 当成文件名发给服务端
-      filename: p.basename(file.path),
-    ),
-    'uid': uid,
-    'hash': uploadHash,
-  });
-
-  final resp = await dio.post<String>(
-    '/misc.php?mod=swfupload&operation=upload&type=image&inajax=yes&infloat=yes&simple=2',
-    data: formData,
-    options: Options(
-      contentType: 'multipart/form-data',
-      sendTimeout: const Duration(seconds: 60),
-      receiveTimeout: const Duration(seconds: 60),
-    ),
+  final r = await _swfUpload(
+    dio,
+    url:
+        '/misc.php?mod=swfupload&operation=upload&type=image&inajax=yes&infloat=yes&simple=2',
+    action: 'uploadImage',
+    file: file,
+    uid: uid,
+    uploadHash: uploadHash,
   );
-
-  final body = resp.data ?? '';
-  // DISCUZUPLOAD|1|0|{aid}|1|{filepath}|{title}|0
-  final parts = body.split('|');
-  if (parts.length >= 4 && parts[2] == '0') {
-    final aid = parts[3];
-    final filepath = parts.length > 5 ? parts[5] : '';
-    final title = parts.length > 6 ? parts[6] : '';
-    final src = filepath.isNotEmpty ? 'data/attachment/forum/$filepath' : '';
-    AppLogger.i(
-      'UPLOAD',
-      jsonEncode({
-        'action': 'uploadImage',
-        'success': true,
-        'aid': aid,
-        'filepath': filepath,
-        'title': title,
-      }),
-    );
-    return {'aid': aid, 'src': src, 'title': title, 'success': true};
-  }
-  final errorMsg = parts.length > 2 ? _statusMsg(parts[2]) : '上传失败';
-  AppLogger.w(
-    'UPLOAD',
-    jsonEncode({
-      'action': 'uploadImage',
-      'success': false,
-      'error': errorMsg,
-      'code': parts.length > 2 ? parts[2] : '?',
-    }),
-  );
-  return {'success': false, 'error': errorMsg};
+  if (r['success'] != true) return r;
+  return {
+    'aid': r['aid'],
+    'src': r['src'],
+    'title': r['title'],
+    'success': true,
+  };
 }
 
 /// 获取未使用的图片列表（恢复功能）
@@ -195,6 +159,42 @@ Future<Map<String, dynamic>> uploadAttachment(
   required String uploadHash,
   String fid = '',
 }) async {
+  // `simple=2` 必须带：服务端按它决定响应格式（`forum_upload.php`）——
+  //   带 simple=2 → `DISCUZUPLOAD|type|status|aid|isimage|file|name|err`
+  //   不带       → 只回一个裸 aid（`echo $this->aid`），下面的 `|` 解析必然失败
+  var url =
+      '/misc.php?mod=swfupload&action=swfupload&operation=upload&simple=2';
+  if (fid.isNotEmpty) url += '&fid=$fid';
+
+  final r = await _swfUpload(
+    dio,
+    url: url,
+    action: 'uploadAttachment',
+    file: file,
+    uid: uid,
+    uploadHash: uploadHash,
+  );
+  if (r['success'] != true) return r;
+  return {
+    'aid': r['aid'],
+    'filepath': r['filepath'],
+    'filename': r['title'],
+    'success': true,
+  };
+}
+
+/// swfupload 公共实现（图片 / 附件只差 URL 与对外字段名）。
+///
+/// 两张上传的 FormData、超时、`DISCUZUPLOAD|…` 解析与日志完全一致，
+/// 分开写会漏参数（曾漏掉 `simple=2` 导致附件上传恒失败，见 docs/07 #82）。
+Future<Map<String, dynamic>> _swfUpload(
+  Dio dio, {
+  required String url,
+  required String action,
+  required File file,
+  required String uid,
+  required String uploadHash,
+}) async {
   final formData = FormData.fromMap({
     'Filedata': await MultipartFile.fromFile(
       file.path,
@@ -205,13 +205,6 @@ Future<Map<String, dynamic>> uploadAttachment(
     'uid': uid,
     'hash': uploadHash,
   });
-
-  // `simple=2` 必须带：服务端按它决定响应格式（`forum_upload.php`）——
-  //   带 simple=2 → `DISCUZUPLOAD|type|status|aid|isimage|file|name|err`
-  //   不带       → 只回一个裸 aid（`echo $this->aid`），下面的 `|` 解析必然失败
-  var url =
-      '/misc.php?mod=swfupload&action=swfupload&operation=upload&simple=2';
-  if (fid.isNotEmpty) url += '&fid=$fid';
 
   final resp = await dio.post<String>(
     url,
@@ -224,25 +217,28 @@ Future<Map<String, dynamic>> uploadAttachment(
   );
 
   final body = resp.data ?? '';
+  // DISCUZUPLOAD|1|0|{aid}|1|{filepath}|{title}|0
   final parts = body.split('|');
   if (parts.length >= 4 && parts[2] == '0') {
     final aid = parts[3];
     final filepath = parts.length > 5 ? parts[5] : '';
     final title = parts.length > 6 ? parts[6] : '';
+    final src = filepath.isNotEmpty ? 'data/attachment/forum/$filepath' : '';
     AppLogger.i(
       'UPLOAD',
       jsonEncode({
-        'action': 'uploadAttachment',
+        'action': action,
         'success': true,
         'aid': aid,
         'filepath': filepath,
-        'filename': title,
+        'title': title,
       }),
     );
     return {
       'aid': aid,
       'filepath': filepath,
-      'filename': title,
+      'title': title,
+      'src': src,
       'success': true,
     };
   }
@@ -250,7 +246,7 @@ Future<Map<String, dynamic>> uploadAttachment(
   AppLogger.w(
     'UPLOAD',
     jsonEncode({
-      'action': 'uploadAttachment',
+      'action': action,
       'success': false,
       'error': errorMsg,
       'code': parts.length > 2 ? parts[2] : '?',

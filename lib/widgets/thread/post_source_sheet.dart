@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/config/app_typography.dart';
 import 'package:mtbbs/core/parser/bbcode/plain_bbcode.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/widgets/common/app_sheet.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 
@@ -62,8 +61,7 @@ class _PostSourceSheetState extends State<PostSourceSheet> {
       _view == PostSourceView.appdata ? widget.bbcode : _plainBbcode;
 
   Future<void> _copy() async {
-    final ok = await ClipboardHelper.write(_currentText);
-    showToast(ok ? '已复制' : '复制失败');
+    await copyWithToast(_currentText, duration: const Duration(seconds: 2));
   }
 
   @override

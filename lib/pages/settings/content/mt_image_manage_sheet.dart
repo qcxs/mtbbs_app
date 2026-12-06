@@ -1,7 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:mtbbs/core/utils/cache_utils.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/core/utils/format/formatters.dart';
 import 'package:mtbbs/services/mt_image_hosting.dart';
 import 'package:mtbbs/widgets/common/app_sheet.dart';
@@ -170,8 +169,7 @@ class _MtImageInfoDialog extends StatelessWidget {
   final MtUploadResult item;
 
   Future<void> _copy(String text) async {
-    final ok = await ClipboardHelper.write(text);
-    showToast(ok ? '已复制' : '复制到剪切板失败');
+    await copyWithToast(text, duration: const Duration(seconds: 2));
   }
 
   @override

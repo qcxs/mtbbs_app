@@ -1,10 +1,8 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:mtbbs/core/parser/bbcode2html/bbcode2html.dart';
-import 'package:mtbbs/core/parser/bbcode/bbcode_parser.dart';
 
 /// 诊断测试：`[color=#ff00]`（4 位 hex，网页 HTML color 属性语义下为红色）
 /// 在 app 中渲染成白色的根因定位。
@@ -33,31 +31,6 @@ bool _isOpaqueRed(Color? c) {
 }
 
 void main() {
-  test('AST 层：color 节点的 value 是否正确保留', () {
-    final nodes = BBCodeParser().parse(bbcode);
-    // ignore: avoid_print
-    print(
-      JsonEncoder.withIndent(
-        '  ',
-      ).convert(nodes.map((n) => n.toJson()).toList()),
-    );
-    final colorValues = <String>[];
-    void walk(AstNode n) {
-      if (n.type == 'color') colorValues.add(n.attrs['value'] ?? '');
-      for (final c in n.children) {
-        walk(c);
-      }
-    }
-
-    for (final n in nodes) {
-      walk(n);
-    }
-    // ignore: avoid_print
-    print('color values: $colorValues');
-    expect(colorValues, isNotEmpty);
-    expect(colorValues.every((v) => v == '#ff00'), isTrue);
-  });
-
   test('HTML 层：BBCode2Html 生成的标签（#ff00 应归一化为 #ff0000）', () {
     final html = BBCode2Html().convert(bbcode);
     // ignore: avoid_print

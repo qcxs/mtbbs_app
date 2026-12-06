@@ -26,19 +26,18 @@ extension on BBCode2Html {
       }
     }
 
-    // 3. 按长度降序替换（避免短匹配先行）
+    // 3. 按长度降序替换（避免短匹配先行）。
+    // 一次扫描：把所有表情拼成一个 alternation 正则，而不是"每个表情都
+    // 全文 replaceAll 一遍"（表情表数十~数百条时是 O(条目数 × 正文长度)）。
+    // 前置条件：RegExp 交替按书写顺序取首个匹配，故必须保持长度降序。
     final sortedEntries = resolved.entries.toList()
       ..sort((a, b) => b.key.length.compareTo(a.key.length));
-
-    for (final entry in sortedEntries) {
-      final escapedKey = RegExp.escape(entry.key);
-      html = html.replaceAllMapped(
-        RegExp(escapedKey),
-        (_) =>
-            '<img src="${entry.value}" data-type="emoji" style="height:20px;vertical-align:middle;" />',
-      );
-    }
-
-    return html;
+    if (sortedEntries.isEmpty) return html;
+    final pattern = sortedEntries.map((e) => RegExp.escape(e.key)).join('|');
+    final regex = RegExp(pattern);
+    return html.replaceAllMapped(regex, (m) {
+      final url = resolved[m[0]] ?? '';
+      return '<img src="$url" data-type="emoji" style="height:20px;vertical-align:middle;" />';
+    });
   }
 }

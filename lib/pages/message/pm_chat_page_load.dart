@@ -6,6 +6,35 @@ extension on _PmChatPageState {
   String get _pageUrl =>
       '${SiteStore.instance.baseUrl}/home.php?mod=space&do=pm&subop=view&touid=${widget.touid}';
 
+  /// 一次 `getPmView` 结果的统一处理：成功判定 + 条目归一化 + 按 pmid 去重。
+  ///
+  /// 三条加载路径（首屏/更旧页/轮询）的合并策略不同（替换 / 前插 / 追加），
+  /// 但"判成功、取 items、与当前列表按 pmid 求差集"完全一致；不抽出来就会
+  /// 出现三份 `_asItems(...).where(!existing.contains(...))` 各自漂移。
+  ({
+    bool ok,
+    String message,
+    List<Map<String, dynamic>> items,
+    List<Map<String, dynamic>> fresh,
+  })
+  _splitPmPage(
+    Map<String, dynamic> result, {
+    required String failureText,
+  }) {
+    if (result['success'] != true) {
+      return (
+        ok: false,
+        message: result['message'] as String? ?? failureText,
+        items: const <Map<String, dynamic>>[],
+        fresh: const <Map<String, dynamic>>[],
+      );
+    }
+    final items = _asItems(result['items']);
+    final existing = _items.map((e) => e['pmid']).toSet();
+    final fresh = items.where((e) => !existing.contains(e['pmid'])).toList();
+    return (ok: true, message: '', items: items, fresh: fresh);
+  }
+
   /// 拉取最新一页并替换列表（单飞：在途时复用同一请求）
   ///
   /// 首屏、发送成功后的重拉、下拉/按钮刷新、轮询的"整体重载"都走这里；
@@ -24,7 +53,6 @@ extension on _PmChatPageState {
   /// 旧页（实测 `totalCount` 已 +1，但条目还是上一页的），此时若照删占位，
   /// 消息就会消失到下一次轮询；保留占位，等轮询拿到真身再收敛。
   Future<void> _doLoadNewest() async {
-    final prevPmids = _items.map((e) => e['pmid']).toSet();
     _setState(() {
       _loading = true;
       _error = null;
@@ -36,9 +64,10 @@ extension on _PmChatPageState {
         touid: widget.touid,
       );
       if (!mounted) return;
-      if (result['success'] != true) {
+      final page = _splitPmPage(result, failureText: '加载失败');
+      if (!page.ok) {
         _setState(() {
-          _error = result['message'] as String? ?? '加载失败';
+          _error = page.message;
           _loading = false;
         });
         return;
@@ -47,10 +76,8 @@ extension on _PmChatPageState {
       final resumedFromLimit = _pollPausedReason != null;
       _pollFailures = 0;
       _pollPausedReason = null;
-      final items = _asItems(result['items']);
-      final appeared = items
-          .where((e) => !prevPmids.contains(e['pmid']))
-          .toList();
+      final items = page.items;
+      final appeared = page.fresh;
       _setState(() {
         _items
           ..clear()
@@ -94,14 +121,13 @@ extension on _PmChatPageState {
         page: _olderPage,
       );
       if (!mounted) return;
-      if (result['success'] != true) {
-        showToast(result['message'] as String? ?? '加载更早消息失败');
+      final page = _splitPmPage(result, failureText: '加载更早消息失败');
+      if (!page.ok) {
+        showToast(page.message);
         _setState(() => _loadingOlder = false);
         return;
       }
-      final older = _asItems(result['items']);
-      final existing = _items.map((e) => e['pmid']).toSet();
-      final fresh = older.where((e) => !existing.contains(e['pmid'])).toList();
+      final fresh = page.fresh;
 
       _setState(() {
         _items.insertAll(0, fresh);

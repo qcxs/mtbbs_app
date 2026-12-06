@@ -91,9 +91,8 @@ extension on _BbcodeCodeBlockState {
             icon: const Icon(Icons.copy_rounded, size: 20),
             tooltip: '复制代码',
             onPressed: () async {
-              final ok = await ClipboardHelper.write(widget.code);
-              showToast(
-                ok ? '已复制' : '复制到剪切板失败',
+              await copyWithToast(
+                widget.code,
                 duration: const Duration(seconds: 1),
               );
             },

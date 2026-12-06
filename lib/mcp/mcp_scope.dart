@@ -81,11 +81,23 @@ class McpScope {
   /// 当前调用链上的作用域（无覆盖返回 null）
   static McpScope? get current => Zone.current[kMcpScopeZoneKey] as McpScope?;
 
+  /// 在本次调用链上激活本作用域。
+  ///
+  /// 工具执行必须包在这里，否则 [current] 恒为 null，
+  /// [effectiveDio] / [effectiveHost] / [effectiveUid] 会静默退回全局单例
+  /// （表现为 `site` / `account` 参数解析成功，却拿到当前站点的数据）。
+  Future<T> activate<T>(Future<T> Function() body) =>
+      runZoned(body, zoneValues: {kMcpScopeZoneKey: this});
+
   /// 工具层统一入口：本次调用应使用的 Dio
   static Dio get effectiveDio => current?.dio ?? ApiService().dio;
 
   /// 本次调用应使用的站点域名（本地缓存按它隔离）
   static String get effectiveHost => current?.host ?? SiteStore.instance.host;
+
+  /// 本次调用应使用的站点 baseUrl（拼绝对地址用）
+  static String get effectiveBaseUrl =>
+      current?.baseUrl ?? SiteStore.instance.baseUrl;
 
   /// 本次调用应使用的查看者 uid（缓存 viewer / 当前账号判定）
   static String get effectiveUid =>

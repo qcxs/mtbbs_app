@@ -512,5 +512,9 @@ Map<String, dynamic> parseForumResponse(String body, int statusCode) {
   }
 
   AppLogger.i('PARSE', 'forum ranklist: ${items.length} items');
-  return {'success': true, 'items': items.map((e) => e.toMap()).toList()};
+  return {
+    'success': true,
+    'items': items.map((e) => e.toMap()).toList(),
+    '_health': const {'parser': 'ranklist_forum', 'missing': <String>[]},
+  };
 }

@@ -13,9 +13,6 @@ import 'package:provider/provider.dart';
 /// 2. **用户配置**（`SettingsProvider.actionBarItemsFor`）——顺序与显隐，
 ///    内容页可按 [groupKey] 独立覆盖；
 /// 3. **窗口宽度**——外露几个（[resolveActionBarLayout]）。
-///
-/// [legacyMenuItems] 是旧 `PageActions.extraItems` 的兼容入口：这些菜单项
-/// 不参与配置与排序，原样追加在「更多」菜单末尾。
 class ResponsiveActionBar extends StatelessWidget {
   const ResponsiveActionBar({
     super.key,
@@ -23,8 +20,6 @@ class ResponsiveActionBar extends StatelessWidget {
     required this.actions,
     this.optionalActions,
     this.groupKey,
-    this.legacyMenuItems,
-    this.onLegacySelected,
     this.reservedWidth,
     this.minInlineWidth = kActionBarInlineMinWidth,
     this.maxInline,
@@ -42,10 +37,6 @@ class ResponsiveActionBar extends StatelessWidget {
 
   /// 内容页独立配置的分组（`ContentPageGroup.key`）；null = 用通用配置
   final String? groupKey;
-
-  /// 旧接口：不参与配置，直接追加到菜单末尾
-  final List<PopupMenuEntry<String>>? legacyMenuItems;
-  final void Function(String value)? onLegacySelected;
 
   /// 预留给 leading + 标题的宽度；null 时按槽位取默认值
   final double? reservedWidth;
@@ -123,17 +114,14 @@ class ResponsiveActionBar extends StatelessWidget {
     return ListenableBuilder(
       listenable: McpServerController.instance,
       builder: (context, _) {
-        final hasLegacy = legacyMenuItems != null && legacyMenuItems!.isNotEmpty;
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final spec in layout.inline)
               _ActionIconButton(action: spec, previewMode: previewMode),
-            if (layout.menu.isNotEmpty || hasLegacy)
+            if (layout.menu.isNotEmpty)
               _ActionMenuButton(
                 actions: layout.menu,
-                legacyItems: legacyMenuItems,
-                onLegacySelected: onLegacySelected,
                 previewMode: previewMode,
               ),
           ],
@@ -177,16 +165,9 @@ class _ActionIconButton extends StatelessWidget {
 
 /// 「更多」菜单
 class _ActionMenuButton extends StatelessWidget {
-  const _ActionMenuButton({
-    required this.actions,
-    this.legacyItems,
-    this.onLegacySelected,
-    this.previewMode = false,
-  });
+  const _ActionMenuButton({required this.actions, this.previewMode = false});
 
   final List<ActionSpec> actions;
-  final List<PopupMenuEntry<String>>? legacyItems;
-  final void Function(String value)? onLegacySelected;
   final bool previewMode;
 
   void _onSelected(BuildContext context, String value) {
@@ -197,13 +178,10 @@ class _ActionMenuButton extends StatelessWidget {
         return;
       }
     }
-    onLegacySelected?.call(value);
   }
 
   @override
   Widget build(BuildContext context) {
-    final legacy = legacyItems;
-    final hasLegacy = legacy != null && legacy.isNotEmpty;
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert, size: 20),
       padding: EdgeInsets.zero,
@@ -224,10 +202,6 @@ class _ActionMenuButton extends StatelessWidget {
               ],
             ),
           ),
-        if (hasLegacy) ...[
-          if (actions.isNotEmpty) const PopupMenuDivider(),
-          ...legacy,
-        ],
       ],
     );
   }

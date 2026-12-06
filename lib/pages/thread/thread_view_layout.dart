@@ -87,7 +87,7 @@ extension on _ThreadViewPageState {
               ),
             ),
           ),
-          SliverToBoxAdapter(child: _buildCommentContent()),
+          _buildCommentSliver(),
           SliverToBoxAdapter(
             child: SizedBox(height: MediaQuery.of(context).padding.bottom + 60),
           ),
@@ -160,28 +160,14 @@ extension on _ThreadViewPageState {
 
   // ==================== 评论区 ====================
 
-  Widget _buildCommentContent() {
+  /// 评论列表参数；null = 应展示空态/加载态（见 [_commentPlaceholder]）。
+  CommentSectionData? _commentData() {
     final currentPosts = _commentPages[_currentPage];
-    // 只读缓存：缺失页 = 未缓存，与「已缓存但无评论」区分
-    if (_isCacheMode &&
-        _cacheSnapshot?.commentPages.containsKey(_currentPage) != true) {
-      return const SizedBox(
-        height: 200,
-        child: EmptyView(text: '该页未缓存'),
-      );
-    }
-    if (currentPosts == null && _pageLoading) {
-      return const Padding(
-        padding: EdgeInsets.all(32),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
-    }
-    return CommentSection(
-      posts: currentPosts ?? [],
+    if (currentPosts == null || currentPosts.isEmpty) return null;
+    return CommentSectionData(
+      posts: currentPosts,
       postKeys: _postKeys,
       currentPage: _currentPage,
-      totalPages: _totalPages,
-      pageLoading: _pageLoading,
       tid: widget.tid,
       opUid: _data?.mainPost?.uid ?? '',
       globalDisableStyle: _globalDisableStyle,
@@ -205,6 +191,36 @@ extension on _ThreadViewPageState {
     );
   }
 
+  /// 空态 / 加载态（与评论列表互斥）
+  Widget _commentPlaceholder() {
+    // 只读缓存：缺失页 = 未缓存，与「已缓存但无评论」区分
+    if (_isCacheMode &&
+        _cacheSnapshot?.commentPages.containsKey(_currentPage) != true) {
+      return const SizedBox(
+        height: 200,
+        child: EmptyView(text: '该页未缓存'),
+      );
+    }
+    if (_pageLoading) return CommentSection.loading();
+    return CommentSection.empty();
+  }
+
+  /// 窄屏：评论区作为一段 sliver（懒加载，只构建可见楼层）
+  Widget _buildCommentSliver() {
+    final data = _commentData();
+    return data == null
+        ? SliverToBoxAdapter(child: _commentPlaceholder())
+        : CommentSection.sliverList(data);
+  }
+
+  /// 宽屏：评论区自己的滚动列表（懒加载）
+  Widget _buildCommentList() {
+    final data = _commentData();
+    return data == null
+        ? _commentPlaceholder()
+        : CommentSection.list(data, controller: _commentScrollController);
+  }
+
   Widget _buildCommentColumn() {
     return Column(
       children: [
@@ -220,12 +236,7 @@ extension on _ThreadViewPageState {
           onTitleTap: _isCacheMode ? null : _showFloorJumpDialog,
         ),
         const Divider(height: 1),
-        Expanded(
-          child: SingleChildScrollView(
-            controller: _commentScrollController,
-            child: _buildCommentContent(),
-          ),
-        ),
+        Expanded(child: _buildCommentList()),
       ],
     );
   }

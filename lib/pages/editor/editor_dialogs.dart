@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:mtbbs/config/app_typography.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/widgets/bbcode/bbcode_controller.dart';
 import 'package:mtbbs/widgets/bbcode/bbcode_toolbar.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
@@ -132,8 +131,7 @@ void showRawBbcodeDialog(BuildContext context, String bbcode) {
       actions: [
         TextButton(
           onPressed: () async {
-            final ok = await ClipboardHelper.write(bbcode);
-            showToast(ok ? '已复制' : '复制到剪切板失败');
+            await copyWithToast(bbcode, duration: const Duration(seconds: 2));
             if (ctx.mounted) Navigator.of(ctx).pop();
           },
           child: const Text('复制'),

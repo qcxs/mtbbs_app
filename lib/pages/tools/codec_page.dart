@@ -126,11 +126,7 @@ class _CodecPageState extends State<CodecPage> {
   }
 
   Future<void> _copy() async {
-    final ok = await ClipboardHelper.write(_output);
-    showToast(
-      ok ? '已复制' : '复制到剪贴板失败',
-      duration: const Duration(seconds: 1),
-    );
+    await copyWithToast(_output, duration: const Duration(seconds: 1));
   }
 
   String get _trimmedOutput => _output.trim();

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 
 /// 长图检测阈值（宽高比大于此值视为长图）
@@ -68,10 +67,10 @@ void showImageInfoDialog(
         actions: [
           TextButton(
             onPressed: () async {
-              final ok = await ClipboardHelper.write(url);
               Navigator.of(ctx).pop();
-              showToast(
-                ok ? '已复制链接' : '复制到剪切板失败',
+              await copyWithToast(
+                url,
+                successText: '已复制链接',
                 duration: const Duration(seconds: 1),
               );
             },

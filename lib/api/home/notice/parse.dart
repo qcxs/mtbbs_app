@@ -49,6 +49,7 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
     'success': true,
     'items': items,
     'count': items.length,
+    '_health': const {'parser': 'notice', 'missing': <String>[]},
     ...pagedFields(doc),
     // 页面自带导航：站点实际有哪些视图 / 子类型（用于裁剪 Tab，见 parseNoticeNav）
     'nav': parseNoticeNav(doc),

@@ -85,5 +85,6 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
     'channelTitle': channelTitle,
     'items': items.map((e) => e.toJson()).toList(),
     'count': items.length,
+    '_health': const {'parser': 'rss', 'missing': <String>[]},
   };
 }

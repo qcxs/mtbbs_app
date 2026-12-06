@@ -120,7 +120,7 @@ class _ShareCard extends StatelessWidget {
             Divider(height: 1, color: cs.outlineVariant),
             const SizedBox(height: 12),
           ],
-          _buildBody(),
+          _buildBody(context),
           if (!contentOnly && renderRating && post.rating != null) ...[
             const SizedBox(height: 12),
             _RatingSection(rating: post.rating!),
@@ -135,12 +135,15 @@ class _ShareCard extends StatelessWidget {
   }
 
   /// 正文：只读渲染（关交互 / 选区）；开启长度限制时裁切并加"查看原帖"提示
-  Widget _buildBody() {
+  Widget _buildBody(BuildContext context) {
     final body = IgnorePointer(
       child: PostHtmlWidget(
         bbcode: post.bbcode,
         selectable: false,
         disabledTags: const <String>{},
+        autoDetectUrls: context.select<SettingsProvider, bool>(
+          (s) => s.autoDetectUrls,
+        ),
       ),
     );
     final limit = maxBodyHeight;

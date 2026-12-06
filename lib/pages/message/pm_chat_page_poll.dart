@@ -114,17 +114,18 @@ extension on _PmChatPageState {
         touid: widget.touid,
       );
       if (!mounted) return;
-      if (result['success'] != true) {
-        _notePollFailure(error: result['message'] as String? ?? '轮询失败');
+      final page = _splitPmPage(result, failureText: '轮询失败');
+      if (!page.ok) {
+        _notePollFailure(error: page.message);
         return;
       }
       _pollFailures = 0;
       // 请求期间若开始了发送 / 重拉，本次轮询结果已过期：直接丢弃，
       // 否则会把服务端那条重复灌进列表（表现为"发送中突然多出一条"）
       if (_sending || _loading) return;
-      final latest = _asItems(result['items']);
+      final latest = page.items;
       final existing = _items.map((e) => e['pmid']).toSet();
-      final fresh = latest.where((e) => !existing.contains(e['pmid'])).toList();
+      final fresh = page.fresh;
       if (fresh.isEmpty) {
         // 无新消息：只同步 formhash（会话过期时轮询顺便刷新），不触发重建
         final hash = result['formhash'] as String? ?? '';

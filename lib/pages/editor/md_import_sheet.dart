@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/platform/optional/file_pick.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -138,13 +137,11 @@ class _MdImportSheetState extends State<_MdImportSheet> {
 
   Future<void> _copy() async {
     if (_bbcode.isEmpty) return;
-    final ok = await ClipboardHelper.write(_bbcode);
-    if (mounted) {
-      showToast(
-        ok ? '已复制 BBCode' : '复制到剪切板失败',
-        duration: const Duration(seconds: 1),
-      );
-    }
+    await copyWithToast(
+      _bbcode,
+      successText: '已复制 BBCode',
+      duration: const Duration(seconds: 1),
+    );
   }
 
   Future<void> _apply(MdImportMode mode) async {

@@ -9,6 +9,7 @@ import 'package:mtbbs/models/thread_detail.dart';
 import 'package:mtbbs/widgets/common/parse_health_banner.dart';
 import 'package:mtbbs/widgets/thread/thread_card.dart';
 import 'package:mtbbs/widgets/dialog/page_jump_dialog.dart';
+import 'package:mtbbs/widgets/layout/page_error_widget.dart';
 import 'package:mtbbs/widgets/layout/state_views.dart';
 
 part 'thread_grid_build.dart';

@@ -11,13 +11,12 @@ import 'package:mtbbs/widgets/common/action_bar/action_spec.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/models/read_later_item.dart';
 import 'package:mtbbs/providers/read_later_provider.dart';
-import 'package:mtbbs/widgets/layout/tab_page_layout.dart';
 
 /// 版块页面
 ///
 /// 路径: /forum?fid=xxx
 /// - 带 fid：显示对应版块的帖子列表，标题为版块名
-/// - 不带 fid：显示所有版块标签页（仅通过直接导航访问）
+/// - 不带 fid：无版块可显示（应用内所有入口都带 fid），给出提示
 ///
 /// 圈子只读复用（/groups/content?gid=&name=）：圈子的「讨论区」就是
 /// `forumdisplay&fid={gid}`，故传 [title] 覆盖标题（gid 不在本地板块表里）、
@@ -51,11 +50,6 @@ class _CommunityPageState extends State<CommunityPage> {
   final Map<String, String> _filterMap = {};
   String _activeKey = '';
 
-  List<TabInfo> get _tabs => SiteStore.instance.defaultForumOrder
-      .where((fid) => SiteStore.instance.forums.containsKey(fid))
-      .map((fid) => TabInfo(SiteStore.instance.forums[fid]!, fid))
-      .toList();
-
   /// 站点变化时先作废静态控制器与按 fid 的筛选状态
   void _ensureHost() {
     final host = SiteStore.instance.host;
@@ -67,23 +61,19 @@ class _CommunityPageState extends State<CommunityPage> {
     _ctrlHost = host;
   }
 
-  void _ensureCtls() {
-    _ensureHost();
-    for (final t in _tabs) {
-      _ctrlMap.putIfAbsent(
-        t.key,
-        () => ThreadListController(
-          fetchFn: ({required int page}) => forum_api.getForumThreads(
-            ApiService().dio,
-            fid: t.key,
-            orderby: _orderbyMap[t.key] ?? '',
-            filter: _filterMap[t.key] ?? '',
-            page: page,
-          ),
-        ),
-      );
-    }
-  }
+  /// 统一构造控制器：筛选/排序必须随 fid 一起带进请求。
+  ///
+  /// 单版块模式（含圈子讨论区这类 gid 不在本地版块表的 fid）原先单独
+  /// 构造且不带 orderby/filter，导致「应用」筛选后列表不变。
+  ThreadListController _newCtrl(String fid) => ThreadListController(
+    fetchFn: ({required int page}) => forum_api.getForumThreads(
+      ApiService().dio,
+      fid: fid,
+      orderby: _orderbyMap[fid] ?? '',
+      filter: _filterMap[fid] ?? '',
+      page: page,
+    ),
+  );
 
   void _loadTab(String key) {
     final ctrl = _ctrlMap[key];
@@ -164,7 +154,6 @@ class _CommunityPageState extends State<CommunityPage> {
                 _filterMap[activeKey] = tF;
                 Navigator.of(ctx).pop();
                 _ctrlMap.remove(activeKey);
-                _ensureCtls();
                 setState(() {});
                 WidgetsBinding.instance.addPostFrameCallback(
                   (_) => _loadTab(activeKey),
@@ -193,12 +182,8 @@ class _CommunityPageState extends State<CommunityPage> {
     _activeKey = fid;
     // fid 不在本地板块列表时也创建 controller，确保可以加载
     if (!_ctrlMap.containsKey(fid) && fid.isNotEmpty) {
-      _ctrlMap[fid] = ThreadListController(
-        fetchFn: ({required int page}) =>
-            forum_api.getForumThreads(ApiService().dio, fid: fid, page: page),
-      );
+      _ctrlMap[fid] = _newCtrl(fid);
     }
-    _ensureCtls();
     final ctrl = _ctrlMap[fid];
     if (ctrl != null && ctrl.state == LoadState.initial) {
       WidgetsBinding.instance.addPostFrameCallback((_) => ctrl.loadInitial());
@@ -209,25 +194,7 @@ class _CommunityPageState extends State<CommunityPage> {
     return ThreadGrid(controller: ctrl, visible: true);
   }
 
-  // ==================== 标签页模式 ====================
-
-  Widget _buildTabs() {
-    final tabs = _tabs;
-    if (_activeKey.isEmpty && tabs.isNotEmpty) _activeKey = tabs.first.key;
-    _ensureCtls();
-    return TabPageLayout(
-      tabs: tabs,
-      initialKey: tabs.isNotEmpty ? tabs.first.key : '',
-      tabTuneIcon: Icons.filter_list,
-      onTabTune: _showFilterDialog,
-      onFocusChanged: (key) => _activeKey = key,
-      buildPage: (key, _, isActive) {
-        final ctrl = _ctrlMap[key];
-        if (ctrl == null) return const SizedBox.shrink();
-        return ThreadGrid(controller: ctrl, visible: isActive);
-      },
-    );
-  }
+  // ==================== 无 fid 兜底 ====================
 
   /// 加入 / 移出「稍后再看」：版块记 `forum`，圈子讨论区（只读）记 `group`
   void _toggleReadLater(String title) {
@@ -328,14 +295,15 @@ class _CommunityPageState extends State<CommunityPage> {
         body: _buildSingleForum(),
       );
     }
-    // 不带 fid 时显示所有版块标签页
+    // 应用内所有入口都带 fid（版块卡片 / 首页站点条 / 链接解析）；
+    // 不带 fid 只可能来自手输深链，给一句提示即可。
     return Scaffold(
       appBar: AppBar(
         title: const Text('社区'),
         surfaceTintColor: cs.surface,
         elevation: 0.5,
       ),
-      body: _buildTabs(),
+      body: const Center(child: Text('请从首页选择一个版块')),
     );
   }
 }

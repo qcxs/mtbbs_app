@@ -3,6 +3,7 @@ import 'package:mtbbs/api/helpers.dart';
 import 'package:mtbbs/core/app/nav/page_helper.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/core/parser/post_parser.dart';
+import 'package:mtbbs/core/parser/xml_helper.dart';
 
 /// 帖子详情响应解析（PC 模板）
 ///
@@ -207,8 +208,7 @@ Map<String, dynamic> _healthOf(
 // ============================================================
 
 String _extractFormhash(dom.Document doc) {
-  final input = doc.querySelector('input[name="formhash"]');
-  return input?.attributes['value'] ?? '';
+  return formhashFromDoc(doc);
 }
 
 // ============================================================

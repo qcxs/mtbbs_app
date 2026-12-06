@@ -153,12 +153,6 @@ class BbBlock {
   String toString() => 'BbBlock($kind, ${raw.length} chars)';
 }
 
-/// 该标签是否为「可含内容、可整体包裹 / 取消包裹」的块级容器。
-///
-/// 供编辑器区分「能切换类型的块」（引用 / 隐藏 / 列表…）与「原子块」
-/// （图片 / 附件 / 分隔线——它们的"取消包裹"没有语义，去掉标签只剩一个裸地址）。
-bool isBbContainerTag(String tag) => _containerTags.contains(tag);
-
 /// 该标签是否参与配对（行内 / 块级容器 / 块级原子）。
 ///
 /// 供「按行切锚点」判断某行起点是否仍在某个标签内部：跨行标签不能切，

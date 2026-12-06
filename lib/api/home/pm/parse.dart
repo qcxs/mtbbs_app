@@ -1,8 +1,8 @@
 import 'package:html/dom.dart' as dom;
-import 'package:html/parser.dart' as html_parser;
 import 'package:mtbbs/api/helpers.dart';
 import 'package:mtbbs/core/app/nav/page_helper.dart';
 import 'package:mtbbs/core/parser/convert/html2bbcode.dart';
+import 'package:mtbbs/core/parser/xml_helper.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/core/utils/format/uid_util.dart';
 
@@ -241,13 +241,12 @@ Map<String, dynamic> parsePmView(String body, int statusCode) {
     }
   }
 
-  // formhash（回复表单隐藏域，用于发送）
+  // formhash（回复表单隐藏域优先，其次页面全局）
   final formhash =
       doc
           .querySelector('#pm_ul_post input[name="formhash"]')
           ?.attributes['value'] ??
-      doc.querySelector('input[name="formhash"]')?.attributes['value'] ??
-      '';
+      formhashFromDoc(doc);
 
   // 分页：pmmulti 只输出「上一页/下一页」链接（无页码、无总数），
   // 因此直接取相邻页号：上一页 = 更旧，下一页 = 更新（page 从最旧 1 递增到最新）。
@@ -373,10 +372,7 @@ String _extractMessageBbcode(dom.Element ptm) {
 }
 
 /// 从任意页面提取 formhash（Discuz 一个页面共用一个）
-String extractFormhash(String body) {
-  final doc = html_parser.parse(body);
-  return doc.querySelector('input[name="formhash"]')?.attributes['value'] ?? '';
-}
+String extractFormhash(String body) => formhashFromHtml(body);
 
 /// 在容器内找到指向用户空间的链接
 dom.Element? _findUserLink(dom.Element container) {

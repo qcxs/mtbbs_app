@@ -49,11 +49,12 @@ extension on _EditorPageState {
       if (activator == null) continue;
       editorShortcuts[activator] = EditorToolbarIntent(item.id);
     }
-    // 有未保存内容时拦截 Esc，先确认再退出；图片侧栏打开时 Esc 优先关侧栏
-    if (_hasUnsavedChanges || _showImagePanel) {
-      final esc = ShortcutHelper.parse('Escape');
-      if (esc != null) editorShortcuts[esc] = EditorEscapeIntent();
-    }
+    // Esc 一律由编辑器自己接管：有未保存内容时走退出确认，干净时直接退。
+    // 不能只在 `_hasUnsavedChanges` 时注册——否则 Esc 会落到全局返回
+    // （GlobalShortcutsWrapper 的栈后退），表现为"先点返回取消、再按 Esc
+    // 就直接退出/不弹窗"；图片侧栏打开时 Esc 优先关侧栏。
+    final esc = ShortcutHelper.parse('Escape');
+    if (esc != null) editorShortcuts[esc] = EditorEscapeIntent();
     // 注意：Ctrl+V 刻意**不在这里注册**。它只服务正文（剪贴板图片→上传），
     // 注册在正文输入框上；若放到页面级，标题等其它输入框的祖先链里也有它，
     // Ctrl+V 会被截走并统一写进正文（见 _buildEditor 内正文的 Shortcuts）。

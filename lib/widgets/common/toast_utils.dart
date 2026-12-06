@@ -1,6 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mtbbs/core/utils/clipboard_helper.dart';
+
+/// 复制文本并提示结果。
+///
+/// 统一两件事：文案（"已复制"/"复制到剪切板失败"）与失败处理——写剪贴板
+/// 失败绝不能先提示成功（docs/07 #107）。所有"复制 → 提示"的调用点都走这里，
+/// 不要再各写一遍 `ClipboardHelper.write` + `showToast`。
+Future<void> copyWithToast(
+  String text, {
+  String successText = '已复制',
+  Duration duration = const Duration(seconds: 1),
+}) async {
+  final ok = await ClipboardHelper.write(text);
+  showToast(ok ? successText : '复制到剪切板失败', duration: duration);
+}
 
 /// 全局根导航 Key。
 ///

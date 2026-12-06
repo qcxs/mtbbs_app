@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mtbbs/config/nav_config.dart';
+import 'package:mtbbs/core/app/guard/editor_activity.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/core/utils/shortcut_helper.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
@@ -40,13 +41,13 @@ class _GlobalShortcutsWrapperState extends State<GlobalShortcutsWrapper>
     final uri = GoRouterState.of(context).uri.toString();
     final tabIdx = navItems.indexWhere((e) => e.path == uri);
     if (tabIdx < 0) return false; // 非 Tab 页面，放行给 GoRouter
-    _handleAndroidBack(context);
+    await _handleAndroidBack(context);
     return true;
   }
 
   /// Android 返回键 — 栈后退 + tab 切换 + 双击退出
-  void _handleAndroidBack(BuildContext context) {
-    if (_backStack(context)) return;
+  Future<void> _handleAndroidBack(BuildContext context) async {
+    if (await _backStack(context)) return;
     // 无导航可返回 → 判断 Tab 页面行为
     final uri = GoRouterState.of(context).uri.toString();
     final tabIdx = navItems.indexWhere((e) => e.path == uri);
@@ -63,12 +64,14 @@ class _GlobalShortcutsWrapperState extends State<GlobalShortcutsWrapper>
     }
     // 默认 tab → 双击退出（设置里可关闭，关闭后单次返回即退出）
     if (!context.read<SettingsProvider>().doubleBackExit) {
+      if (!await _canExitApp()) return;
       SystemNavigator.pop();
       return;
     }
     final now = DateTime.now();
     if (_lastBackPress != null &&
         now.difference(_lastBackPress!).inMilliseconds < 2000) {
+      if (!await _canExitApp()) return;
       SystemNavigator.pop();
       return;
     }
@@ -76,29 +79,50 @@ class _GlobalShortcutsWrapperState extends State<GlobalShortcutsWrapper>
     showToast('再按一次退出');
   }
 
+  /// 退出应用前让编辑器守卫确认（含最小化草稿）；无守卫时直接放行。
+  Future<bool> _canExitApp() async {
+    final guard = EditorActivity.exitGuard;
+    if (guard == null) return true;
+    return guard();
+  }
+
   /// Esc 键 — 只做栈式后退，不做页面级行为
-  Object? _handleEscBack(BuildContext context) {
-    _backStack(context);
+  Future<Object?> _handleEscBack(BuildContext context) async {
+    await _backStack(context);
     return null;
   }
 
-  /// 通用栈后退：Navigator → rootNavigator → GoRouter
-  bool _backStack(BuildContext context) {
-    final navigator = Navigator.of(context, rootNavigator: false);
-    if (navigator.canPop()) {
-      navigator.pop();
-      return true;
+  /// 通用栈后退：优先「当前焦点所在的 Navigator」→ 外层 Navigator → GoRouter。
+  ///
+  /// 两个硬要求：
+  /// 1. **必须用 `maybePop`**：`Navigator.pop()` 是强制出栈，不触发 `PopScope`，
+  ///    编辑器（未保存时 `canPop:false` + 确认弹窗）会被直接关掉。
+  /// 2. **必须从焦点所在 context 取 Navigator**：wrapper 挂在 ShellRoute builder，
+  ///    它的 context 在**外层** Navigator 之下，直接 `Navigator.of(context)`
+  ///    拿到的是根导航，拿不到装着当前页面的内层 shell 导航，`maybePop` 也就
+  ///    拦不到页面自己的 `PopScope`。
+  Future<bool> _backStack(BuildContext context) async {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext != null && focusContext.mounted) {
+      try {
+        if (await Navigator.of(focusContext).maybePop()) return true;
+      } catch (_) {
+        // 焦点不在任何 Navigator 子树内：继续走下面的兜底
+      }
     }
-    final rootNav = Navigator.of(context, rootNavigator: true);
-    if (rootNav.canPop()) {
-      rootNav.pop();
-      return true;
-    }
-    final router = GoRouter.of(context);
-    if (router.canPop()) {
-      router.pop();
-      return true;
-    }
+    try {
+      if (await Navigator.of(context).maybePop()) return true;
+      final rootNav = Navigator.of(context, rootNavigator: true);
+      if (!identical(rootNav, Navigator.of(context)) &&
+          await rootNav.maybePop()) {
+        return true;
+      }
+      final router = GoRouter.of(context);
+      if (router.canPop()) {
+        router.pop();
+        return true;
+      }
+    } catch (_) {}
     return false;
   }
 

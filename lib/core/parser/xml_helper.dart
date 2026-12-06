@@ -13,8 +13,7 @@ class InajaxResult {
 
 /// 解析 Discuz inajax XML/CDATA 响应
 /// 格式: <?xml...?><root><![CDATA[ HTML ]]></root>
-InajaxResult? parseInajaxXml(String body) {
-  try {
+InajaxResult? parseInajaxXml(String body) {  try {
     final cdataMatch = RegExp(r'<!\[CDATA\[([\s\S]*?)\]\]>').firstMatch(body);
     if (cdataMatch == null) return null;
     final cdataContent = cdataMatch.group(1)!.trim();
@@ -24,6 +23,30 @@ InajaxResult? parseInajaxXml(String body) {
   } catch (_) {
     return null;
   }
+}
+
+/// 提取 Discuz 表单的 formhash。
+///
+/// 一个页面的所有表单共用一个 formhash，取任意 `<input name="formhash">` 即可
+/// （docs/07 #29）。**统一走这里**，不要再各写 `querySelector('input[name=…]')`
+/// 或属性顺序敏感的正则（`value` 写在 `name` 前面时会取到空串）。
+String formhashFromDoc(dom.Document doc) =>
+    doc.querySelector('input[name="formhash"]')?.attributes['value'] ?? '';
+
+/// 从 HTML 原文提取 formhash（无 DOM 时用；属性顺序无关）。
+String formhashFromHtml(String html) {
+  final parsed = formhashFromDoc(htmlParser.parse(html));
+  if (parsed.isNotEmpty) return parsed;
+  final tag = RegExp(
+    r'<input\b[^>]*name=["\x27]formhash["\x27][^>]*>',
+    caseSensitive: false,
+  ).firstMatch(html)?.group(0);
+  if (tag == null) return '';
+  return RegExp(
+        r'value=["\x27]([^"\x27]*)["\x27]',
+        caseSensitive: false,
+      ).firstMatch(tag)?.group(1) ??
+      '';
 }
 
 // ============================================================
