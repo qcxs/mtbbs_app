@@ -157,9 +157,15 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
+    // 系统字体目录由环境变量推导，不写死本机路径
+    final fontsRoot =
+        Platform.environment['SystemRoot'] ?? Platform.environment['windir'];
+    final fontsDir = (fontsRoot == null || fontsRoot.isEmpty)
+        ? ''
+        : '$fontsRoot${Platform.pathSeparator}Fonts${Platform.pathSeparator}';
     for (final path in [
-      r'C:\Windows\Fonts\segoeui.ttf',
-      r'C:\Windows\Fonts\segoeuib.ttf',
+      '${fontsDir}segoeui.ttf',
+      '${fontsDir}segoeuib.ttf',
     ]) {
       final file = File(path);
       if (!file.existsSync()) continue;

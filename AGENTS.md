@@ -44,6 +44,7 @@ Discuz（MT 论坛克米模板）的 Flutter 客户端。Discuz 无官方 API：
 7. **验证闭环**：改完跑 `flutter analyze lib`；涉及真实请求用探针 `tool/api_probe_test.dart`（见 docs/10）
 8. **文档与代码同步**：新增/修改能力时更新对应 `docs/`；新增文档要挂进下方路由表 + `README.md`（见 `docs/00-文档编写规范.md`）
 9. **平台差异先自查**：涉及文件/权限/通知/WebView/剪贴板/路径/进程生命周期的功能，先过 `docs/23` 的「平台差异检查清单」——本文只提醒，具体取舍由开发者判断
+10. **仓库文件里不写本机绝对路径**（`C:\Users\…`、`D:\…`）：脚本与探针用环境变量或相对路径推导（如字体走 `SystemRoot`、Flutter SDK 走 `FLUTTER_ROOT` 或从可执行文件上溯），文档里写仓库内路径或占位符。仓库随开源分发，本机路径对他人无意义且泄露环境信息（见 `docs/00` 第 8 条）
 
 ## 任务 → 文档路由表
 
@@ -97,3 +98,17 @@ Discuz（MT 论坛克米模板）的 Flutter 客户端。Discuz 无官方 API：
 - 静态检查：`flutter analyze lib`
 - 真实请求：`flutter test tool/api_probe_test.dart --dart-define=cmd=help` 查看全部探针命令（docs/10）
 - 渲染单测：`flutter test`（`test/` 按 `lib/` 分域镜像：`api/ app/ parser/ render/ editor/ widgets/ services/ mcp/ models/ utils/ diagnostics/`，分层约定见 docs/02）；BBCode 渲染链路的三层 dump 方法见 docs/07 #15、#17、#18
+- 用户文档站配图（组件细节图，离线渲染）：`flutter test tool/docshot/shot_test.dart`，产物写进 `../mtbbs_app_docs/docs/public/shots/`（说明见 `tool/docshot/README.md`）
+
+## 用户文档站（`../mtbbs_app_docs`）
+
+面向**使用者**的 VitePress 站点（不是本仓库的 `docs/`）。那边有自己的 `AGENTS.md` 与 `WRITING.md`，改之前读它。
+
+- **分工**：本仓库 `docs/` 讲"怎么改代码"；文档站讲"怎么用 + 为什么这么设计"。技术细节在文档站只做一句指路，不复制。
+- **改了功能顺手同步**（否则文档必然漂移）：
+  - 新增/改名设置项 → 文档站 `settings/*`
+  - 新增页面/功能 → `features/*` + 首页能力卡 + `appendix/coverage` 那一行
+  - UI 外观变化 → 重跑 `tool/docshot/shot_test.dart`；界面图按 `docs/public/shots` 的 `<!-- shot: -->` 标记重拍
+  - 快捷键/工具栏默认项 → `appendix/shortcuts`（数据源是 `assets/config/toolbar.json`、`shortcuts.json`）
+  - 平台能力差异 → `guide/install`、`appendix/known-issues`
+- **验证**：在文档站仓库跑 `npm run docs:build` + `npm run check:shots`（缺图会拦）。

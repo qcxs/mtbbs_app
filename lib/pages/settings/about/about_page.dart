@@ -75,8 +75,15 @@ class AboutPage extends StatefulWidget {
   /// 开源仓库（构建注入的更新源优先，未注入回落上游）
   static String get repoUrl => BuildConfig.repoUrl;
 
-  /// 应用介绍帖
-  static const String introUrl = 'https://bbs.binmt.cc/thread-169295-1-1.html';
+  /// 用户手册（GitHub Pages）
+  ///
+  /// 原先指向论坛帖《使用 Flutter 开发的 MT 论坛 app》（tid 169295），该帖已被站点清理（404），
+  /// 改为指向用户文档站；发布前若站点未上线，可临时改回 [designPostUrl]。
+  static const String introUrl = 'https://qcxs.github.io/mtbbs_app_docs/';
+
+  /// 设计说明帖（《我是如何设计 mt 论坛 app 的》）：讲清跨平台、解析渲染与取舍
+  static const String designPostUrl =
+      'https://bbs.binmt.cc/thread-174520-1-1.html';
 
   /// 应用图标位图（`mipmap-xxxhdpi/ic_launcher.png` 的副本，见 docs/16）
   static const String iconAsset = 'assets/icon/app_icon.png';

@@ -1,284 +1,163 @@
-# MT 论坛 — Flutter 客户端
+<p align="center">
+  <img src="assets/icon/app_icon.png" width="112" alt="MTBBS">
+</p>
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+<h1 align="center">MTBBS</h1>
 
-基于 Flutter 的 Discuz 论坛客户端，适配 **MT 论坛**（[bbs.binmt.cc](https://bbs.binmt.cc)）克米模板。
+<p align="center">
+  <b>MT 论坛（BBS）的跨平台客户端</b><br>
+  Android · Windows · 鸿蒙（独立仓库）<br>
+  论坛没有开放接口，所以它先把网页完整还原成结构化数据，再用原生界面读给你
+</p>
 
-> 本项目使用 **GNU General Public License v3.0** 开源。  
-> 允许自由使用、修改和分发，但**必须**：
-> - 注明原作者及原始仓库
-> - 修改后的版本也必须以 GPLv3 发布
-> - 提供源代码
+<p align="center">
+  <a href="https://github.com/qcxs/mtbbs_app/releases"><img src="https://img.shields.io/github/v/release/qcxs/mtbbs_app?label=release&color=3f7d5b" alt="release"></a>
+  <a href="https://github.com/qcxs/mtbbs_app/releases"><img src="https://img.shields.io/github/downloads/qcxs/mtbbs_app/total?label=downloads&color=3f7d5b" alt="downloads"></a>
+  <a href="https://github.com/qcxs/mtbbs_app/stargazers"><img src="https://img.shields.io/github/stars/qcxs/mtbbs_app?label=stars&color=3f7d5b" alt="stars"></a>
+  <img src="https://img.shields.io/badge/platform-Android%20%7C%20Windows%20%7C%20HarmonyOS-informational" alt="platform">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="license"></a>
+</p>
 
----
+<p align="center">
+  <a href="https://qcxs.github.io/mtbbs_app_docs/"><b>用户手册</b></a> ·
+  <a href="https://github.com/qcxs/mtbbs_app/releases">下载</a> ·
+  <a href="https://bbs.binmt.cc/thread-174520-1-1.html">设计说明</a> ·
+  <a href="https://qcxs.github.io/mtbbs/">油猴脚本与工具</a> ·
+  <a href="docs/01-概述与架构.md">架构文档</a>
+</p>
 
-## 已实现功能
 
-| 功能 | 说明 |
-|------|------|
-| **导读** | 最新/热门/精华/新帖列表 |
-| **版块** | 版块分类浏览 + 帖子列表 |
-| **帖子详情** | BBCode 渲染、评论、点赞、收藏、评分 |
-| **稍后再看** | 本地书签（帖子/空间/版块/圈子），无自动淘汰，记录帖子阅读页码；作为浏览记录页的 Tab，点击先看信息再决定查看/删除，入口在详情页菜单 |
-| **帖子缓存** | 自动缓存新帖（只存已加载评论页，默认保留最近 3 个正文版本、单帖 128 KB，均可在管理页调整；默认 1 天过期）；离线副本永不过期；独立管理页支持按帖删除、导入/导出明文 JSON；损坏时禁用并引导备份/重建 |
-| **生成图片** | 一键生成分享图：楼层/评论 = 可选评分/截断/二维码的浅色卡片；个人主页 = **整页内容原样** + 站点/用户/二维码水印（Android 存相册 / Windows 另存为） |
-| **编辑器** | 发帖/评论/回复/编辑，BBCode 工具栏，图片管理，MT 图床，粘贴图片上传，快照自动保存 |
-| **社区** | 版块帖子列表（路由 `/forum`，带 fid 时显示对应版块帖子） |
-| **圈子** | Discuz 群组只读浏览（列表/分类/内容讨论区，入口在「我的」页） |
-| **用户空间** | 个人资料、签名 |
-| **多站点** | 多站点多账号切换 |
-| **设置** | 自定义工具栏、快捷键、颜色主题、BBCode 渲染等 |
-| **编解码工具** | Base64 / URL / 十六进制 / MD5 / SHA 系列，帖子页菜单与设置页入口，解码出的链接可直接在 App 打开 |
-| **内置浏览器** | WebView 浏览 |
-| **站内搜索** | 原生结果页（`search.php`，随浏览模式适配克米/标准模板） |
-| **RSS** | 帖子列表 RSS |
-| **排行榜** | 用户排行（美女/帅哥/积分/好友数/邀请/发帖数/在线时间，路由 `/ranklist`） |
+## 这是什么
 
-## 相关项目
+Discuz 论坛（主要是 **MT 论坛** `bbs.binmt.cc`，克米模板）的客户端。Discuz 没有开放 API，所以 `lib/api/` 干的是另一件事：**抓页面 → 解析成结构化数据 → 原生界面渲染**。
 
-- **鸿蒙独立版**：[qcxs/mtbbs_app_ohos](https://github.com/qcxs/mtbbs_app_ohos)
-  - 基于本仓库 `lib/`（上游文件保持一致），只面向 HarmonyOS（Flutter-OH）
-  - 跨平台能力开关与降级策略见 [docs/23-可选能力与平台降级.md](docs/23-可选能力与平台降级.md)
-  - **鸿蒙专属功能不要写进本仓库的 `lib/`**：Dart 实现放鸿蒙仓库的 `lib/ohos/`，原生实现
-    （通知、权限、窗口等）放鸿蒙仓库的 `ohos/`；只有与本仓库共享的通用能力才在 `lib/` 里做
+帖子正文走 `BBCode → BBCode2Html → flutter_widget_from_html`：一次转换生成 HTML，代码块 / 图片 / 公式 / 附件用**占位元素**交回 App 自己画。离线、重排版、编辑器实时预览都建立在"语义能双向还原"之上。
 
-## 运行环境
+另外适配 **52 破解**（`www.52pojie.cn`）：能读、能评论、能发帖，但**不保证完全兼容**（GBK、模板与插件都不同）。
 
-| 工具 | 版本 |
-|------|------|
-| Flutter | 3.44.2+ |
-| Dart | 3.12.2+ |
-| Android SDK | compileSdk 跟随 Flutter 默认（当前 36） |
-| Windows | Windows 10+ (x64)，Visual Studio 2022（见下方打包前置） |
+## 和同类客户端的差别
+
+| | 网页套壳 + 油猴脚本 | 常见的原生解析客户端 | **MTBBS** |
+|---|---|---|---|
+| 渲染 | 网页 | 简单结构能画，嵌套/表格容易崩 | 占位元素 + 成熟 HTML 渲染器，嵌套/表格/公式都稳 |
+| 平台 | 以手机为主 | 多数集中在手机端 | **Android + Windows**（鸿蒙另有独立仓库），Linux 理论支持 |
+| 编辑器 | 用网页那套 | 有，但预览多半"另开一页" | 边写边渲染、锚点对齐、Markdown 导入 |
+| 深度页面 | 靠脚本补 | 基本只有列表 + 详情 | 在线用户、小黑屋、排行榜、留言板、积分详情、关注粉丝… |
+| 消息 | 跳网页 | 常常只有提醒 | 私信 + 全部提醒类型 + 只读 header 的未读探测 |
+| 给 AI 用 | — | — | MCP（只读）：本机 AI 直接读论坛 |
+
+来路与取舍写在设计说明里：[《我是如何设计 MT 论坛 app 的》](https://bbs.binmt.cc/thread-174520-1-1.html)；逐页的适配情况见[网页支持情况](https://qcxs.github.io/mtbbs_app_docs/appendix/coverage)。
+
+## 功能
+
+**读**：导读（最新/热门/精华/抢沙发）、版块、帖子详情（代码块高亮与行号、表格自适应、图片画廊、公式）、评论/点评/评分、个人空间、圈子、排行榜、在线用户、小黑屋、RSS、站内搜索。
+
+**写**：发帖、评论、回复、编辑（四种写操作共用一套编辑器）、评分、收藏、留言板、私信；工具栏可自定义，图片可粘贴上传，支持 Markdown → BBCode，草稿自动快照并支持多实例最小化。
+
+**离线**：帖子自动缓存（默认 1 天）、离线副本永不过期、导出明文 JSON（格式冻结，可自己解析）。
+
+**深度适配**：我的帖子 / 最近回复（可看**某个用户**的回复）、积分记录与积分分析、关注/粉丝、好友、收藏、浏览历史与稍后再看。
+
+**消息**：私信气泡会话（乐观发送、失败重发）、全部提醒子类型、只读 header 的未读探测（不误置已读）。
+
+**给 AI**：内置只读 MCP 服务，本机 AI 客户端可读版块/帖子/用户/草稿；解析实验室可让 AI 抓页试规则，但规则必须你在 App 里点「应用」才生效。
+
+**兜底**：16 个页面可逐页回退内置浏览器；站点整体不对劲可一键全站降级，设置永远进得去。
+
+## 平台与产物
+
+| 平台 | 状态 | Release 产物 |
+|---|---|---|
+| Android | 主要目标 | `MTBBS_android_<版本>_<abi>.apk`（arm64-v8a / armeabi-v7a / x86_64） |
+| Windows | 主要目标 | `MTBBS_windows_<版本>_x64_setup.exe` / `..._x64_portable.zip` |
+| 鸿蒙 | [独立仓库](https://github.com/qcxs/mtbbs_app_ohos)，共用业务代码 | `.hap` |
+| Linux | 理论支持（Flutter 桌面），**未测试** | 需自行构建 |
+
+## 下载与安装
+
+只从 [GitHub Releases](https://github.com/qcxs/mtbbs_app/releases) 下载。Android 绝大多数机型选 `arm64-v8a`；未上架任何商店，需要手动允许安装。覆盖升级保留设置/账号/缓存，换签名则需卸载重装。
+
+详细步骤、更新检查规则与"为什么可以放心装"（开源 + CI 可追溯 + 只连论坛与 GitHub）：[安装与更新](https://qcxs.github.io/mtbbs_app_docs/guide/install)。
+
+## 从源码运行
 
 ```bash
-# 检查代码
-flutter analyze lib/
+flutter pub get
+flutter run -d windows        # 桌面
+flutter run -d <device_id>    # Android
 
-# 运行（Windows x64）
-flutter run -d windows
-
-# 运行（Android）
-flutter run -d <device_id>
-
-# 测试 API（真实请求探针，docs/10-API探针使用规范.md）
-flutter test tool/api_probe_test.dart --dart-define=cmd=help
+flutter analyze lib           # 静态检查
+flutter test                  # 单测（test/ 按 lib/ 分域镜像）
 ```
 
-## 本地打包
+需要 Flutter 3.44+ / Dart 3.12+；Windows 构建用 **Visual Studio 2022**（VS2026 会触发 STL1011，见 `docs/15`）。
 
-> 版本号统一由 `scripts/version.ps1` 从 pubspec.yaml（版本名）+ git 提交数（构建号）自动生成，详见 `docs/15-版本发布.md`。不要手动改安装包/关于页里的版本号。
+## 打包与发布
 
-### Windows x64（安装包）
-
-#### 前置条件
-
-- Visual Studio **2022**（17.13+，含**使用 C++ 的桌面开发**工作负载；工具链对齐说明见 `docs/15-版本发布.md`，勿用 VS2026）
-- [Inno Setup](https://jrsoftware.org/isinfo.php) 6+（Unicode 版），安装后确保 `iscc` 在 PATH 中
-
-#### 步骤
+版本号由 `scripts/version.ps1` 从 `pubspec.yaml` + git 提交数生成，不要手改。
 
 ```powershell
-# 1. 生成版本信息（版本名取自 pubspec.yaml）
-powershell -ExecutionPolicy Bypass -File scripts\version.ps1
+powershell -ExecutionPolicy Bypass -File scripts\version.ps1          # Windows
+flutter build windows --release --dart-define-from-file=mtbbs_release.json `
+  --build-name=$env:MTBBS_VERSION_NAME --build-number=$env:MTBBS_VERSION_CODE
+iscc installer\setup.iss                                             # 安装包
 
-# 2. 编译 release 版
-flutter build windows --release `
-  --dart-define-from-file=mtbbs_release.json `
-  --build-name=$env:MTBBS_VERSION_NAME `
-  --build-number=$env:MTBBS_VERSION_CODE
-
-# 3. 生成安装包（版本号自动取环境变量）
-iscc installer\setup.iss
-```
-
-**安装包路径**：`build\MTBBS_v{版本}_Setup.exe`
-
-**注意**：编译前确保没有 mtbbs.exe 进程在运行，否则 MSBuild 因文件锁定会报错。
-
-```powershell
-# 如遇文件锁定，先结束进程
-Get-Process mtbbs -ErrorAction SilentlyContinue | Stop-Process -Force
-```
-
-### Android（APK）
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\version.ps1 android
-flutter build apk --release `
-  --dart-define-from-file=mtbbs_release.json `
-  --build-name=$env:MTBBS_VERSION_NAME `
-  --build-number=$env:MTBBS_VERSION_CODE `
+powershell -ExecutionPolicy Bypass -File scripts\version.ps1 android  # Android
+flutter build apk --release --dart-define-from-file=mtbbs_release.json `
+  --build-name=$env:MTBBS_VERSION_NAME --build-number=$env:MTBBS_VERSION_CODE `
   --target-platform android-arm64
 ```
 
-输出在 `build\app\outputs\flutter-apk\app-release.apk`。
-
-> 因 App 未上架商店，APK 需手动安装。多 ABI 全量打包去掉 `--target-platform` 参数即可。本地无 `android/key.properties` 时用 **MT 内置签名**（仓库内置的 AOSP 公开 testkey，自测用，与 MT 管理器补签同证），正式分发请配置签名（见 `docs/15-版本发布.md`）。
-
----
-
-## Fork 与自建教程
-
-如果你想基于此项目适配**你自己的 Discuz 论坛**，Fork 后按以下注意事项配置。
-
-### 1. Fork 仓库
-
-在 GitHub 上点击右上角 **Fork**，将仓库克隆到你的账号下。
-
-```bash
-git clone https://github.com/你的用户名/mtbbs_app.git
-cd mtbbs_app
-```
-
-### 2. 遵守许可证（必须）
-
-本项目为 **GPLv3**，Fork/修改/分发必须：
-
-- 保留代码顶部版权声明与 `LICENSE` 文件（GPLv3 全文）
-- 修改后的版本同样以 GPLv3 发布，并提供源代码
-- 在 README 或 About 中注明原作者及原始仓库
-
-建议在 README 中添加：
-
-```markdown
-> 本分支源自 [qcxs/mtbbs_app](https://github.com/qcxs/mtbbs_app)，基于 GPLv3 许可。
-```
-
-### 3. 配置站点信息
-
-修改 `lib/config/site_config.dart`，将预置站点替换为你的论坛地址：
-
-```dart
-// 将默认站点改为你的论坛
-SiteConfig.sites[0] = SiteInfo(
-  name: '我的论坛',
-  host: 'your-forum.com',
-  ...
-);
-```
-
-> 本项目针对 MT 论坛的克米模板适配。不同 Discuz 模板/版本的页面结构可能有差异，若解析异常，参考 `docs/03-UA与解析策略.md` 调整。
-
-### 4. 修改 Android 应用标识（推荐）
-
-`android/app/build.gradle.kts` 中 `applicationId = "com.github.qcxs.discuz"` 是原作者的应用 ID——**Fork 后务必改成你自己的**（如 `com.yourname.discuz`），否则与原版应用包名冲突：同一设备无法同时安装，也无法覆盖升级。debug / beta 变体分别带 `.debug` / `.beta` 后缀，可与正式版共存。
-
-### 5. 使用 GitHub Actions 发布
-
-Fork 后 Actions 默认可用，`release.yml` 为**手动触发**（`workflow_dispatch`，不会自动跑）：
-
-1. 进入仓库 **Actions** 页 → 左侧选 **Release** → **Run workflow**
-2. 勾选平台（Android / Windows），填 `tag` 参数：
-   - **留空**：只构建不发布，产物在运行页底部作为 artifact 下载（推荐用于测试流程）
-   - **填 `v1.0.0`**：构建后自动创建/更新 GitHub Release 并上传产物（应用版本名 = `1.0.0` + 9 位提交 hash）；若 tag 不存在则由发布动作自动创建（指向当前迁出的提交）
-3. 版本号规则与完整发布流程见 `docs/15-版本发布.md`
-
-**Android 签名（可选但正式分发必配）**：CI 在未配置签名时使用 **MT 内置签名**（仓库内置 `android/app/testkey.keystore`，AOSP 公开 platform testkey，所有使用者同一张证书，跨次构建可覆盖安装）。正式发布需在仓库 **Settings → Secrets and variables → Actions** 配置以下 4 个变量，`release.yml` 会自动检测并正式签名；缺任一变量会静默降级为 MT 内置签名，**不会报错**：
-
-| Secret 名 | 说明 |
-|-----------|------|
-| `SIGN_KEYSTORE_BASE64` | `keytool` 生成的 keystore 文件 base64 编码 |
-| `KEYSTORE_PASSWORD` | keystore 密码 |
-| `KEY_ALIAS` | 密钥别名 |
-| `KEY_PASSWORD` | 密钥密码 |
-
-Windows 端无需额外配置：CI 使用 `windows-2022` 镜像（与本地 VS2022 工具链对齐），Inno Setup 中文语言文件已随仓库内置。
+也可以在 Actions 里手动触发 **Release**：`tag` 留空 = 只打包不上架，填 `v1.0.0` = 构建并发布。未配置签名密钥时使用仓库内置的公开测试签名（与 MT 管理器补签同证），跨次构建可覆盖安装。完整流程见 `docs/15-版本发布.md`。
 
 ## 文档
 
-> AI 改代码前必读：见仓库根目录 [AGENTS.md](AGENTS.md)（铁律 + 任务→文档路由表）。
-> 只想"了解项目"：按 AGENTS.md 的「了解项目」三步读 `01 + 02 + 07`。
+**面向用户**：[用户手册](https://qcxs.github.io/mtbbs_app_docs/)（用 VitePress 写，含截图、设置地图、网页支持情况与设计理念）。
 
-```
-docs/
-├── 00-文档编写规范.md      文档怎么写：结构 / 写法 / 篇幅 / 索引
-├── 01-概述与架构.md        项目架构与分层设计
-├── 02-开发规范.md          API 流程、文件规范、UI 约束
-├── 03-UA与解析策略.md      UA 与 Discuz 解析策略
-├── 04-状态管理.md          状态管理、站点切换、持久化策略
-├── 05-快捷键与撤销.md      快捷键系统与编辑器撤销机制
-├── 06-编辑器.md            编辑器模式、快照、图床、粘贴
-├── 07-经验教训.md          踩坑记录与最佳实践（必读）
-├── 08-主题与夜间模式.md    颜色规范与深色主题适配指南
-├── 09-依赖清单.md          依赖速查、行为关键点与大忌
-├── 10-API探针使用规范.md   探针命令/参数/踩坑
-├── 11-新增功能开发流程.md  AI 冷启动手册（新增列表/详情类功能）
-├── 12-写操作API文档.md     发帖/评论/回复/修改
-├── 13-修改API文档.md       帖子/评论修改
-├── 14-新增删除收藏功能文档.md  写功能实战参考
-├── 15-版本发布.md          版本号规则 / 本地打包 / GitHub 自动发布
-├── 16-应用图标.md          图标设计规范与各尺寸重出流程
-├── 17-MCP服务端.md         MCP 服务端（论坛数据只读 + 解析实验室）：分层、安全模型、能力清单
-├── 18-站内搜索.md           search.php 原生搜索：请求流程、两套模板解析、翻页、探针
-├── 19-圈子.md               圈子（Discuz 群组）只读：UA 决策、三层复用、路由映射
-├── 20-人机验证与站点防护.md 阿里云 ESA 挑战：机制、两级恢复、自解约束、交互式预案
-├── 21-留言板.md             用户留言板（do=wall）：写操作协议、受限渲染、权限、页面
-├── 22-生成图片.md           分享图：两条实现路子、复用的公共件、接入步骤、坑索引
-├── 23-可选能力与平台降级.md 可选插件/能力注册表、适配器边界、ACW 双路径、鸿蒙仓库边界
-├── 24-帖子缓存与离线帖子.md 帖子缓存：独立 threads.sembast、快照 v1 冻结、自动/离线、损坏恢复
-├── 25-帖子缓存导出格式与自解析指南.md  导出 JSON 字段、版本/哈希算法、网页与脚本解析示例
-├── 26-通用组件与复用清单.md 弹层/列表/状态/页面块/解析样板：先查再写，避免重复实现
-├── 27-跨站点会话与多用户.md 身份作用域（SiteSession/SiteScope）、site 参数、默认用户、跨站只读
-├── 28-稍后再看.md           本地第三条记录线：数据模型、无淘汰约定、入口与跨站打开
-├── 29-解析规则与热替换.md   _health 诊断、声明式/脚本规则、AI 解析实验室
-├── lessons/                经验教训正文（按主题分册；docs/07 是编号索引）
-│   ├── 解析与渲染.md          解析与渲染（含三层测试诊断法）
-│   ├── 编辑器.md              编辑器
-│   ├── 状态与UI架构.md        状态与 UI 架构（设置页/首页信息架构）
-│   ├── 图片与网络.md          图片与网络
-│   ├── 写操作-搜索-消息.md    写操作 / 搜索 / 消息
-│   └── 通用.md                通用（插件/窗口/链接/Cookie/弹层约定）
-└── notes/                  临时笔记（不进正式索引）
-    ├── 精华与帖子标记.md
-    └── 设置分层重构报告.md
-```
+**面向开发 / AI**：仓库内 `docs/`，入口是 [AGENTS.md](AGENTS.md) 的任务路由表。最该先读的三篇：
 
-文档聚焦"为什么这样做"，代码细节让 AI 读源码（写作约定见 `docs/00-文档编写规范.md`）。
+| 文档 | 内容 |
+|---|---|
+| [01-概述与架构](docs/01-概述与架构.md) | 分层、请求链路、渲染管线、图片缓存与 Referer |
+| [02-开发规范](docs/02-开发规范.md) | API 三文件、命名、UI 约定、数据↔渲染边界 |
+| [07-经验教训](docs/07-经验教训.md) | 编号索引 → `docs/lessons/*`，全部踩坑与诊断法 |
+
+其余按需：03 UA 与解析 · 04 状态管理 · 06 编辑器 · 10 API 探针 · 12 写操作 · 17 MCP 服务端 · 20 人机验证 · 24 帖子缓存 · 27 跨站点会话 · 29 解析热替换。
 
 ## 技术栈
 
-| 工具 | 用途 |
-|------|------|
-| Flutter + Dart | 跨平台 UI |
-| Dio | HTTP 客户端 + Cookie 持久化 |
-| Provider | 状态管理 |
-| GoRouter | 路由 |
-| cached_network_image | 图片缓存 |
-| photo_view | 图片查看器 |
-| flutter_inappwebview | WebView（登录 + 内置浏览器） |
-| url_launcher | 外部浏览器打开链接 |
-| html | HTML/XML DOM 解析 |
+Flutter + Dart · Dio + cookie_jar · GoRouter · Provider · sembast · cached_network_image · flutter_inappwebview · flutter_widget_from_html · highlight / re_highlight · markdown · flutter_math_fork · mcp_dart。完整依赖与"升级前必读的行为"见 `docs/09-依赖清单.md`。
 
-## 核心目录
+## 相关项目
 
-```
-lib/
-├── api/            Discuz HTML/XML → JSON 适配器
-├── auth/           登录认证与多账号管理
-├── config/         站点/导航/工具栏配置
-├── controllers/    控制器（如线程列表 controller）
-├── core/           BBCode 解析、日志、快捷键等基础工具（parser/utils/app）
-├── mcp/             MCP 服务端（论坛数据只读 + 解析实验室，本机 Streamable HTTP）
-├── models/         纯数据模型
-├── pages/          页面组件
-│   ├── browser/    内置浏览器
-│   ├── community/  社区（版块帖子列表）
-│   ├── editor/     编辑器（发帖/评论/回复）
-│   ├── group/      圈子（Discuz 群组，只读）
-│   ├── guide/      导读
-│   ├── home/       首页
-│   ├── settings/   设置页及子页面
-│   ├── thread/     帖子详情
-│   ├── user/       用户主页
-│   └── …           其余功能页（消息/搜索/排行/分享/收藏/关注/在线/小黑屋等）
-├── providers/      全局状态
-├── services/       Dio、MT 图床、剪贴板粘贴等服务
-└── widgets/        通用组件
-```
+- [qcxs/mtbbs](https://github.com/qcxs/mtbbs)：MT 论坛移动端的油猴脚本与工具集合（[在线文档](https://qcxs.github.io/mtbbs/)、[MT Convert 互转工具](https://qcxs.github.io/mtbbs/mt-convert/)）。App 的 BBCode ⇄ HTML 方案就是从这里的 `require/Html2BBCode.js`、`require/BBCode2Html.js` 长出来的。
+- [qcxs/mtbbs_app_ohos](https://github.com/qcxs/mtbbs_app_ohos)：鸿蒙独立版，`lib/` 与本仓库保持一致；平台差异见 `docs/23`。
+
+## Fork 与自建
+
+Fork 后按顺序改四处（细节见 `docs/03-UA与解析策略.md`、`docs/15-版本发布.md`）：
+
+1. `lib/config/site_config.dart` 与 `assets/config/sites.json`：换成你的论坛；
+2. `android/app/build.gradle.kts` 的 `applicationId`：**必须改**，否则与官方包冲突；
+3. 打包时 `-Repo <你的 owner/repo>`：让更新检查指向你自己的 Release；不发 Release 就别传（不会检查更新）；
+4. 站点之间不通用：克米模板与标准 Discuz 的解析器不同，新站点可能需要补解析器（见 `docs/29`）。
+
+## Star 趋势
+
+如果 mtbbs_app 对你有用，欢迎在 GitHub 上点亮 Star。这是对项目最直接的支持，也能让更多人发现它。
+<p align="center">
+  <img src="https://api.star-history.com/svg?repos=qcxs/mtbbs_app&type=Date" width="620" alt="Star history">
+</p>
 
 ## 致谢
 
-- [**PiliPlus**](https://github.com/bggRGjQaUbCoE/PiliPlus)：开源的 B 站客户端标杆，本项目的版本管理、GitHub Actions 发布与打包流程参考了其成熟实践
-- **DeepSeek API**：量大管饱的推理能力，支撑了本项目大量的开发、调试与文档工作
-- **Trae**：可视化编辑器，降低了 Flutter 开发的上手门槛，适合小白快速构建应用
+- **[flutter_widget_from_html](https://github.com/daohoangson/flutter_widget_from_html)**：正文渲染的地基。初版自编渲染树在嵌套上反复出错，现在是"它排版 + 我们画特殊件"。
+- **[PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus)**：版本号规则、GitHub Actions 发布与打包流程参考了它的实践。
+- **MT 论坛的几位朋友**：笑（[BBCode 语法总汇](https://bbs.binmt.cc/thread-161119-1-1.html)）、小白·马（[UBB 代码分享](https://bbs.binmt.cc/thread-79809-1-1.html)）、JiGuro（[超长嵌套大帖](https://bbs.binmt.cc/thread-167438-1-1.html)）——真实样本比自造用例管用。完整名单见 App「关于 → 特别感谢」，与 [用户手册·鸣谢](https://qcxs.github.io/mtbbs_app_docs/design/credits)。
+- **DeepSeek API** 与 **Trae**：本项目大量开发、调试与文档工作的工具链。
+
+## 许可
+
+[GPLv3](LICENSE)。允许自由使用、修改与分发，但必须保留版权声明与仓库地址、以同等许可发布修改版并提供源代码。
+
+本项目是非官方客户端，与 Discuz 官方及 MT 论坛运营方无隶属关系；所有内容与账号归站点所有，App 只是阅读与提交的工具。

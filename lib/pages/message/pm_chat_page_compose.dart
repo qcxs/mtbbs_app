@@ -57,47 +57,45 @@ extension on _PmChatPageState {
     }
   }
 
-  /// 点击失败气泡的叹号：弹出「重新发送 / 删除」操作。
+  /// 点击失败气泡的叹号：弹出「重新发送 / 删除」对话框。
   /// 失败内容只存在内存里，删除即从本地列表中移除（服务端本就没有它）。
+  ///
+  /// 用对话框而不是底部面板：未开 `isScrollControlled` 的弹层高度上限是屏高的
+  /// 9/16，错误文案一长就把按钮顶出可视区（用户得先滑动才能看到重发）；对话框
+  /// 的 `content` 单独滚动、`actions` 常驻底栏，文案长度不再影响按钮可见性。
   Future<void> _showFailedActions(Map<String, dynamic> item) async {
     final localId = item['_localId'] as String? ?? '';
     if (localId.isEmpty) return;
     final error = item['_error'] as String? ?? '发送失败';
-    final cs = Theme.of(context).colorScheme;
-    final action = await showModalBottomSheet<String>(
+    // 点叹号时输入栏可能还挂着键盘：先收起，避免与弹窗争空间
+    FocusScope.of(context).unfocus();
+    final action = await showDialog<String>(
       context: context,
-      showDragHandle: true,
-      constraints: const BoxConstraints(maxWidth: 560),
-      builder: (ctx) => SafeArea(
-        // 错误文案可能很长（服务端返回的消息 / 含换行），整块可滚动：
-        // 内容短时贴合，超出底部面板高度时纵向滚动，避免 RenderFlex 溢出
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(
-                  error,
-                  style: TextStyle(fontSize: 13, color: cs.error),
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.refresh),
-                title: const Text('重新发送'),
-                onTap: () => Navigator.of(ctx).pop('retry'),
-              ),
-              ListTile(
-                leading: Icon(Icons.delete_outline, color: cs.error),
-                title: Text('删除', style: TextStyle(color: cs.error)),
-                onTap: () => Navigator.of(ctx).pop('delete'),
-              ),
-            ],
+      builder: (ctx) {
+        final cs = Theme.of(ctx).colorScheme;
+        return AlertDialog(
+          constraints: const BoxConstraints(maxWidth: 400),
+          title: const Text('发送失败'),
+          // 服务端错误串长度不定（可能含换行），内容区必须可滚动
+          content: SingleChildScrollView(
+            child: SelectableText(
+              error,
+              style: TextStyle(fontSize: 13, color: cs.error),
+            ),
           ),
-        ),
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('delete'),
+              style: TextButton.styleFrom(foregroundColor: cs.error),
+              child: const Text('删除'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop('retry'),
+              child: const Text('重新发送'),
+            ),
+          ],
+        );
+      },
     );
     if (!mounted) return;
     if (action == 'retry') {

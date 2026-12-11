@@ -37,10 +37,17 @@ extension on _AboutPageState {
           _sectionTitle('相关链接'),
           _card([
             _linkTile(
-              icon: Icons.article_outlined,
-              title: '应用介绍',
-              subtitle: '《使用 Flutter 开发的 MT 论坛 app》',
+              icon: Icons.menu_book_outlined,
+              title: '用户手册',
+              subtitle: '怎么用、为什么这样设计（同一份文档也是发布说明）',
               onTap: () => _openLink(AboutPage.introUrl),
+            ),
+            const Divider(height: 1, indent: 56),
+            _linkTile(
+              icon: Icons.article_outlined,
+              title: '设计说明',
+              subtitle: '《我是如何设计 MT 论坛 app 的》',
+              onTap: () => _openLink(AboutPage.designPostUrl),
             ),
             const Divider(height: 1, indent: 56),
             _linkTile(
