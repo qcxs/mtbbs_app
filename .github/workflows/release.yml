@@ -153,6 +153,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # 2026-12-07 起的 Windows 镜像，Git for Windows 不再自带 unzip
+      # （actions/runner-images#15504），而 flutter-action 的 setup.sh 用 `unzip`
+      # 解压 SDK：Flutter 缓存未命中时会以 127 失败。上游修复见
+      # subosito/flutter-action#409，合并前先在这里补一个，缓存命中时不影响。
+      - name: 补装 unzip（Windows 镜像已移除）
+        run: choco install unzip --no-progress -y
+
       - name: 安装 Flutter
         uses: subosito/flutter-action@v2
         with:
