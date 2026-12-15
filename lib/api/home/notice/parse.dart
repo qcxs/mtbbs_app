@@ -4,6 +4,10 @@ import 'package:mtbbs/core/app/nav/page_helper.dart';
 import 'package:mtbbs/core/parser/notice_segments.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 
+/// 提醒条目的容器选择器：已处理提醒 + 两种待处理行（见 [parseResponse] 注释）
+const _itemSelector =
+    'dl[id^="notice_"], dl[id^="pokeQuery_"], dl[id^="pendingFriend_"]';
+
 /// 提醒 HTML 解析（`do=notice` 各视图通用）
 ///
 /// 解析 `home.php?mod=space&do=notice&view={system|manage|interactive|mypost}` 页面
@@ -31,6 +35,11 @@ import 'package:mtbbs/core/utils/logger.dart';
 ///   </dd>
 /// </dl>
 /// ```
+///
+/// **待处理行是另外两套 id**（已处理提醒才是 `notice_{id}`），结构一致：
+/// `dl#pokeQuery_{uid}`（打招呼待回）/ `dl#pendingFriend_{uid}`（好友申请待批），
+/// 正文尾部多出「回打招呼 / 忽略 / 批准申请」这类 `spacecp` 动作链接，
+/// 见 [_splitPendingActions]。
 
 Map<String, dynamic> parseResponse(String body, int statusCode) {
   final pre = prepareDoc(body, statusCode);
@@ -38,7 +47,7 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
   final doc = pre.doc!;
 
   final items = <Map<String, dynamic>>[];
-  final dls = doc.querySelectorAll('dl[id^="notice_"]');
+  final dls = doc.querySelectorAll(_itemSelector);
 
   for (final dl in dls) {
     final item = _parseItem(dl);
@@ -59,7 +68,12 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
 Map<String, dynamic>? _parseItem(dom.Element dl) {
   try {
     final id = dl.attributes['id'] ?? '';
-    final noticeId = id.startsWith('notice_') ? id.substring(7) : '';
+    // 待处理行的主键在 id 前缀里（`pokeQuery_` / `pendingFriend_`），
+    // 三条路径的真值都在 `notice` 属性上。
+    final noticeId =
+        dl.attributes['notice'] ??
+        (id.startsWith('notice_') ? id.substring(7) : '');
+    final pending = _pendingKindOf(id);
     final time = noticeTime(dl);
 
     // 对方头像 uid（interactive/mypost 是对方头像；system/manage 为系统图标 → 空）
@@ -75,7 +89,14 @@ Map<String, dynamic>? _parseItem(dom.Element dl) {
       return n.toString();
     }).join();
 
-    final segments = extractNoticeSegments(bodyEl);
+    var segments = extractNoticeSegments(bodyEl);
+    // 待处理行：把尾部的「回打招呼 / 批准申请」摘成 actions（破坏性动作丢弃）
+    var actions = const <Map<String, dynamic>>[];
+    if (pending.isNotEmpty) {
+      final split = _splitPendingActions(segments);
+      segments = split.segments;
+      actions = split.actions;
+    }
 
     // 纯文本兜底（去掉 quote 内容），供旧字段使用
     final bodyTextClone = bodyEl.clone(true);
@@ -106,9 +127,12 @@ Map<String, dynamic>? _parseItem(dom.Element dl) {
       'noticeId': noticeId,
       'time': time.text,
       'timeTitle': time.title,
-      'message': fullText,
+      // 待处理行去掉动作链接后的正文（动作见 actions，不重复算进正文）
+      'message': pending.isEmpty ? fullText : _segmentsText(segments),
       'bodyHtml': bodyHtml,
       'segments': segments,
+      'actions': actions,
+      'pending': pending,
       'avatarUid': avatarUid,
       'fromNum': noticeHasFromNum(dl),
       // 兼容字段（同一条正文，旧调用方仍在读）
@@ -121,4 +145,59 @@ Map<String, dynamic>? _parseItem(dom.Element dl) {
     AppLogger.w('PARSE', 'notice item parse error: $e');
     return null;
   }
+}
+
+/// 待处理行的类型（`''` 表示普通提醒）
+String _pendingKindOf(String id) {
+  if (id.startsWith('pokeQuery_')) return 'poke';
+  if (id.startsWith('pendingFriend_')) return 'friend';
+  return '';
+}
+
+/// 把待处理行正文尾部的动作链接摘成 `actions`。
+///
+/// 正文形如 `ptr: 微笑, 说:… <a>回打招呼</a>|<a>忽略</a>`：动作不是内容，
+/// 混在段落里会被当普通链接渲染，其中「忽略 / 删除」还是点一下就生效的
+/// 破坏性 GET，直接丢弃不给入口。
+({List<Map<String, dynamic>> segments, List<Map<String, dynamic>> actions})
+_splitPendingActions(List<Map<String, dynamic>> segments) {
+  final kept = <Map<String, dynamic>>[];
+  final actions = <Map<String, dynamic>>[];
+  for (final seg in segments) {
+    if (seg['type'] == 'thread' && seg['kind'] == 'action') {
+      final url = seg['url'] as String? ?? '';
+      if (!_isDestructiveAction(url)) {
+        actions.add({'label': seg['text'] ?? '', 'url': url});
+      }
+      continue;
+    }
+    // 动作之间的 `|` 分隔符（动作全部摘掉后只剩一个孤零零的竖线）
+    if (seg['type'] == 'text' && (seg['text'] as String? ?? '').trim() == '|') {
+      continue;
+    }
+    kept.add(seg);
+  }
+  while (kept.isNotEmpty && kept.last['type'] == 'br') {
+    kept.removeLast();
+  }
+  return (segments: kept, actions: actions);
+}
+
+/// 「忽略 / 删除」这类动作点一下就生效，不给 App 内入口
+bool _isDestructiveAction(String url) =>
+    url.contains('op=ignore') ||
+    url.contains('op=del') ||
+    url.contains('handlekey=noticeignore');
+
+/// 把段落拼回纯文本（用于待处理行的 `message`）
+String _segmentsText(List<Map<String, dynamic>> segments) {
+  final buf = StringBuffer();
+  for (final seg in segments) {
+    if (seg['type'] == 'br') {
+      buf.write('\n');
+    } else {
+      buf.write(seg['text'] ?? '');
+    }
+  }
+  return buf.toString().replaceAll(RegExp(r'[ \t]+'), ' ').trim();
 }

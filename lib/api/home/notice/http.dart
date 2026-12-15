@@ -13,7 +13,8 @@ import 'package:dio/dio.dart';
 /// `system` / `manage` 不看 type，一次返回全量。
 ///
 /// 各视图是**同一张模板**、同一套 DOM（`dl[id^="notice_"]` + `dd.ntc_body`），
-/// 因此共用同一份解析（见 parse.dart）。
+/// 因此共用同一份解析（见 parse.dart）。注意「待处理」行（`pokeQuery_` 打招呼 /
+/// `pendingFriend_` 好友申请）是另外两套 id，结构与提醒一致但正文尾部带动作链接。
 Future<Response<String>> getNoticeList(
   Dio dio, {
   int page = 1,
