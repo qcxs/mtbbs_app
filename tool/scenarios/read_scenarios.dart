@@ -304,7 +304,9 @@ final Map<String, ApiScenario> readScenarios = {
     ),
   ),
   'notice.counts': ApiScenario(
-    desc: '未读提醒计数（非破坏性：只读页面 header，不打开通知页、不改变已读状态）',
+    desc:
+        '未读提醒计数（非破坏性：读 forum.php 头部 + 私信列表页，不打开通知页/会话，'
+        '不改变已读状态）',
     params: {},
     needsLogin: true,
     run: (a) => unread_api.getNoticeUnread(ApiService().dio),

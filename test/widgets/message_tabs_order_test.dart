@@ -42,4 +42,54 @@ void main() {
     final one = [tabs.first];
     expect(ids(prioritizeUnreadTabs(one, (_) => true)), ['pm']);
   });
+
+  group('私信列表是否需要重拉', () {
+    test('出现新的未读会话 → 重拉（列表里还没有这个会话）', () {
+      expect(
+        pmListNeedsReload(
+          previousUids: {'152009'},
+          currentUids: {'152009', '145182'},
+          wasUnread: true,
+          isUnread: true,
+        ),
+        true,
+      );
+    });
+
+    test('读掉会话导致集合变小 → 不重拉（行内红点由未读中心派生）', () {
+      expect(
+        pmListNeedsReload(
+          previousUids: {'152009', '145182'},
+          currentUids: {'145182'},
+          wasUnread: true,
+          isUnread: true,
+        ),
+        false,
+      );
+    });
+
+    test('只有布尔兜底（拿不到会话 uid）时 false→true → 重拉', () {
+      expect(
+        pmListNeedsReload(
+          previousUids: const <String>{},
+          currentUids: const <String>{},
+          wasUnread: false,
+          isUnread: true,
+        ),
+        true,
+      );
+    });
+
+    test('无变化 → 不重拉', () {
+      expect(
+        pmListNeedsReload(
+          previousUids: {'152009'},
+          currentUids: {'152009'},
+          wasUnread: true,
+          isUnread: true,
+        ),
+        false,
+      );
+    });
+  });
 }

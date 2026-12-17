@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:mtbbs/core/app/nav/tab_retap.dart';
 import 'package:provider/provider.dart';
 import 'package:mtbbs/config/notice_config.dart';
-import 'package:mtbbs/core/app/notice/notice_badge.dart';
-import 'package:mtbbs/core/app/notice/notice_nav_store.dart';
+import 'package:mtbbs/core/app/notice/unread_center.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/widgets/common/action_bar/action_spec.dart';
@@ -59,6 +58,22 @@ List<NoticeType> prioritizeUnreadTabs(
   return [tabs.first, ...unread, ...read];
 }
 
+/// 私信列表是否需要重新拉取。
+///
+/// 只在"**出现了新的**未读会话"时重拉（新私信 → 列表里还没有这个会话）；
+/// 读取导致集合变小则不用——那一行红点由 [UnreadCenter] 派生，自己会消失。
+/// 探测只给出布尔（模板拿不到会话 uid）时，用 false→true 的跃变兜底。
+@visibleForTesting
+bool pmListNeedsReload({
+  required Set<String> previousUids,
+  required Set<String> currentUids,
+  required bool wasUnread,
+  required bool isUnread,
+}) {
+  if (currentUids.difference(previousUids).isNotEmpty) return true;
+  return !wasUnread && isUnread && currentUids.isEmpty;
+}
+
 class _MessagePageState extends State<MessagePage>
         // 消息页会随"站点实际视图"增删**重建 TabController**（见 [_syncTabController]），
         // 需要支持多个 ticker —— SingleTickerProviderStateMixin 只允许一个，
@@ -66,7 +81,6 @@ class _MessagePageState extends State<MessagePage>
         with
         TickerProviderStateMixin {
   late TabController _tabCtl;
-  final _nav = NoticeNavStore.instance;
 
   /// 主动探测进行中（按钮转圈）
   bool _checking = false;
@@ -75,7 +89,7 @@ class _MessagePageState extends State<MessagePage>
   /// 通过 widget key 整体重建当前分组页（重新拉取）。
   int _reloadTick = 0;
 
-  /// 已消费的 [NoticeNavStore.dropRevision]
+  /// 已消费的 [UnreadCenter.dropRevision]
   int _lastDropRev = 0;
 
   /// 后台期间攒下的"需要重建拉取"标记，等本页真正可见时再执行。
@@ -85,6 +99,13 @@ class _MessagePageState extends State<MessagePage>
   /// 消息 Tab 的小红点闪一下就被清掉。因此后台只记账、不重建。
   bool _pendingReload = false;
 
+  /// 私信 Tab 重建计数：出现**新的**未读会话时 +1，让私信列表重新拉取，
+  /// 否则"Tab 亮了红点、列表里却没有这个会话"（私信列表页非破坏性，可放心重拉）。
+  int _pmReloadTick = 0;
+  bool _pendingPmReload = false;
+  Set<String> _knownPmUids = const {};
+  bool _wasPmUnread = false;
+
   bool get _isActive =>
       widget.activeTab == null || widget.activeTab!.value == widget.tabIndex;
 
@@ -93,11 +114,14 @@ class _MessagePageState extends State<MessagePage>
     if (!mounted || !_isActive) return;
     if (_pendingReload) {
       _pendingReload = false;
-      setState(() => _reloadTick++);
-    } else {
-      // 重新按最新未读计算 Tab 顺序（后台期间冻结了结构）
-      setState(() {});
+      _reloadTick++;
     }
+    if (_pendingPmReload) {
+      _pendingPmReload = false;
+      _pmReloadTick++;
+    }
+    // 重新按最新未读计算 Tab 顺序（后台期间冻结了结构）
+    setState(() {});
   }
 
   /// 重复点击「消息」Tab：整体没有统一主列表（各分组页各有自己的），故直接刷新当前分组
@@ -107,7 +131,7 @@ class _MessagePageState extends State<MessagePage>
   void initState() {
     super.initState();
     TabReTap.instance.register('/message', _reTap);
-    _nav.addListener(_onNavChanged);
+    UnreadCenter.instance.addListener(_onUnreadChanged);
     widget.activeTab?.addListener(_onActiveChanged);
     _tabCtl = TabController(length: _tabs.length, vsync: this);
     _tabCtl.addListener(_onTabChanged);
@@ -117,7 +141,7 @@ class _MessagePageState extends State<MessagePage>
   void dispose() {
     TabReTap.instance.unregister('/message', _reTap);
     _tabCtl.removeListener(_onTabChanged);
-    _nav.removeListener(_onNavChanged);
+    UnreadCenter.instance.removeListener(_onUnreadChanged);
     widget.activeTab?.removeListener(_onActiveChanged);
     _tabCtl.dispose();
     super.dispose();
@@ -138,7 +162,7 @@ class _MessagePageState extends State<MessagePage>
     );
   }
 
-  /// 主动探测未读：绕过 [NoticeBadgeController.minInterval] 节流立刻拉一次。
+  /// 主动探测未读：绕过 [UnreadCenter] 内部 5 分钟节流立刻拉一次。
   ///
   /// 除测试方便外，它也是"立即刷新"的入口——平时的检查只在冷启动/回前台/
   /// 返回主壳/切 Tab 时触发（最多 5 分钟一次）。
@@ -149,21 +173,22 @@ class _MessagePageState extends State<MessagePage>
       return;
     }
     setState(() => _checking = true);
-    await NoticeBadgeController.instance.check(force: true);
+    await UnreadCenter.instance.check(force: true);
     if (!mounted) return;
     setState(() => _checking = false);
-    final c = NoticeBadgeController.instance;
-    final total = c.byGroup.values.fold<int>(0, (a, b) => a + b);
-    if (total == 0 && !c.hasNewPm) {
+    final c = UnreadCenter.instance;
+    final total = c.probeNoticeTotal;
+    if (total == 0 && !c.pmUnread) {
       showToast('暂无新提醒');
     } else {
-      showToast('未读提醒 $total 条${c.hasNewPm ? '，有新私信' : ''}');
+      showToast('未读提醒 $total 条${c.pmUnread ? '，有新私信' : ''}');
     }
   }
 
   /// 站点实际有的提醒视图（未同步前回退配置）
   List<NoticeType> get _availableViews {
-    if (_nav.synced) return _nav.views;
+    final c = UnreadCenter.instance;
+    if (c.synced) return c.views;
     return [for (final g in noticeGroups) NoticeType(g.id, g.label)];
   }
 
@@ -221,20 +246,25 @@ class _MessagePageState extends State<MessagePage>
   /// 手动刷新当前分组：换 key 重建（重新拉取，回到站点默认子类型），
   /// 并顺带对一次未读 —— **自动探测与手动刷新并存**。
   void _refreshCurrentTab() {
-    setState(() => _reloadTick++);
-    unawaited(NoticeBadgeController.instance.check(force: true));
+    setState(() {
+      _reloadTick++;
+      _pmReloadTick++;
+    });
+    unawaited(UnreadCenter.instance.check(force: true));
   }
 
-  /// 站点导航变化：视图增删 / 子类型计数变化都可能发生 → 触发一次重建。
+  /// 未读中心变化：视图增删 / 子类型计数变化 / 私信未读变化 → 触发相应重建。
   ///
   /// **不在通知回调里创建 TabController**：各分组页会把各自的页面导航同步进
-  /// [NoticeNavStore]，集合可能在不同页之间 5/6 交替；若在这里按"当前长度"
+  /// [UnreadCenter]，集合可能在不同页之间 5/6 交替；若在这里按"当前长度"
   /// 建控制器，会与随后 build 实际用的 Tab 列表脱节。长度对齐统一交给
   /// [build] 里的 [_syncTabController]。
-  void _onNavChanged() {
+  void _onUnreadChanged() {
     if (!mounted) return;
-    if (_nav.dropRevision != _lastDropRev) {
-      _lastDropRev = _nav.dropRevision;
+    final c = UnreadCenter.instance;
+    _checkNewPmConversations(c);
+    if (c.dropRevision != _lastDropRev) {
+      _lastDropRev = c.dropRevision;
       if (_isActive) {
         // 正在看消息页：子类型计数已过期，重建当前分组并重新拉取
         _reloadTick++;
@@ -246,6 +276,24 @@ class _MessagePageState extends State<MessagePage>
       }
     }
     setState(() {});
+  }
+
+  /// 新私信会话 → 重建私信列表（私信列表页非破坏性，重拉安全）。
+  void _checkNewPmConversations(UnreadCenter c) {
+    final needsReload = pmListNeedsReload(
+      previousUids: _knownPmUids,
+      currentUids: c.pmUnreadUids,
+      wasUnread: _wasPmUnread,
+      isUnread: c.pmUnread,
+    );
+    _knownPmUids = {...c.pmUnreadUids};
+    _wasPmUnread = c.pmUnread;
+    if (!needsReload) return;
+    if (_isActive) {
+      _pmReloadTick++;
+    } else {
+      _pendingPmReload = true;
+    }
   }
 
   /// 保证 TabController 的长度与顺序 == 当前 Tab 列表（在 [build] 里调用）。
@@ -293,9 +341,10 @@ class _MessagePageState extends State<MessagePage>
   /// 视图 → 页面。我的帖子有「预览 / 回复」等额外能力，单独实现；
   /// 其余视图（坛友互动 / 系统提醒 / 管理工作 / 应用提醒）共用同一份列表实现。
   ///
-  /// key 里带 [_reloadTick]：手动刷新或子类型数据过期时**整体重建**该页（重新拉取）。
+  /// key 里带重建代次：手动刷新 / 子类型数据过期 → [_reloadTick]；
+  /// 出现新私信会话 → [_pmReloadTick]（列表要重新拉取才看得到新会话）。
   Widget _tabPage(NoticeType t) {
-    if (t.id == 'pm') return const PmTab();
+    if (t.id == 'pm') return PmTab(key: ValueKey('pm#$_pmReloadTick'));
     final key = ValueKey('${t.id}#$_reloadTick');
     if (t.id == 'mypost') return MypostTab(key: key);
     return NoticeTab(key: key, view: t.id, emptyText: '暂无${t.label}');
@@ -315,10 +364,8 @@ class _MessagePageState extends State<MessagePage>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    // 各分组未读（来自 NoticeBadgeController 的非破坏性探测）
-    final badge = context.watch<NoticeBadgeController>();
-    // 分组徽标由子类型求和推导（数据驱动）→ 子类型计数变化也要重建
-    context.watch<NoticeNavStore>();
+    // 未读的**唯一**读口：组计数（子类型求和优先）、子类型计数、私信未读
+    final unread = context.watch<UnreadCenter>();
     final enabled = context.watch<SettingsProvider>().noticeCheckEnabled;
     // 一级 Tab：第 1 项固定；其余「有未读」的稳定前移，避免藏在横向滚动区外
     final baseTabs = _tabs;
@@ -330,8 +377,9 @@ class _MessagePageState extends State<MessagePage>
         : (enabled
               ? prioritizeUnreadTabs(
                   baseTabs,
-                  (t) =>
-                      t.id == 'pm' ? badge.hasNewPm : badge.countOf(t.id) > 0,
+                  (t) => t.id == 'pm'
+                      ? unread.pmUnread
+                      : unread.noticeCount(t.id) > 0,
                 )
               : baseTabs);
     // 数量或顺序都可能变化 → 先对齐控制器（保留当前选中 Tab）再交给 TabBarView
@@ -357,13 +405,13 @@ class _MessagePageState extends State<MessagePage>
                           // 私信只知"有/无"，故用红点（无数字）
                           ? Tab(
                               child: Badge(
-                                isLabelVisible: enabled && badge.hasNewPm,
+                                isLabelVisible: enabled && unread.pmUnread,
                                 child: Text(t.label),
                               ),
                             )
                           : _tabLabel(
                               t.label,
-                              enabled ? badge.countOf(t.id) : 0,
+                              enabled ? unread.noticeCount(t.id) : 0,
                             ),
                   ],
                 ),

@@ -30,8 +30,7 @@ import 'package:mtbbs/core/app/guard/js_challenge_solver.dart';
 import 'package:mtbbs/core/app/guard/verification_gate.dart';
 import 'package:mtbbs/core/app/assets/emoji_loader.dart';
 import 'package:mtbbs/core/app/runtime/event_bus.dart';
-import 'package:mtbbs/core/app/notice/notice_badge.dart';
-import 'package:mtbbs/core/app/notice/notice_nav_store.dart';
+import 'package:mtbbs/core/app/notice/unread_center.dart';
 import 'package:mtbbs/core/app/runtime/default_config.dart';
 import 'package:mtbbs/api/forum/misc/export.dart' as forum_misc;
 import 'package:mtbbs/api/home/credit/export.dart' as credit_api;
@@ -373,10 +372,8 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: SiteCdnStore.instance),
         // MCP 服务状态（设置分组页订阅它刷新）
         ChangeNotifierProvider.value(value: McpServerController.instance),
-        // 未读提醒徽标（底栏「消息」与消息页分组 Tab 订阅它）
-        ChangeNotifierProvider.value(value: NoticeBadgeController.instance),
-        // 站点实际有哪些提醒视图/子类型（消息页 Tab 与页内 chip 订阅它）
-        ChangeNotifierProvider.value(value: NoticeNavStore.instance),
+        // 未读的唯一读口：底栏「消息」、消息页分组 Tab、子类型 chip、私信红点都订阅它
+        ChangeNotifierProvider.value(value: UnreadCenter.instance),
         ChangeNotifierProvider.value(value: auth),
         ChangeNotifierProvider.value(value: settings),
         ChangeNotifierProvider.value(value: history),
@@ -513,7 +510,7 @@ class _WindowBackgroundSyncState extends State<_WindowBackgroundSync> {
 /// 不可见组件：把「App 冷启动 / 回前台」转成一次未读检查。
 ///
 /// 探测时机照 PiliPlus 的实战做法——**不用定时器**，只在事件点触发，
-/// 由 [NoticeBadgeController] 内部按 5 分钟节流；切到消息 Tab 的那次触发在
+/// 由 [UnreadCenter] 内部按 5 分钟节流；切到消息 Tab 的那次触发在
 /// AppShell 里（见 app_shell.dart）。
 class _NoticeLifecycleWatcher extends StatefulWidget {
   const _NoticeLifecycleWatcher({
@@ -567,8 +564,7 @@ class _NoticeLifecycleWatcherState extends State<_NoticeLifecycleWatcher>
     final id = _currentIdentity;
     if (id == _identity) return;
     _identity = id;
-    NoticeBadgeController.instance.clear();
-    NoticeNavStore.instance.clear();
+    UnreadCenter.instance.clear();
     _checkUnread(force: true);
   }
 
@@ -579,11 +575,10 @@ class _NoticeLifecycleWatcherState extends State<_NoticeLifecycleWatcher>
 
   void _checkUnread({bool force = false}) {
     if (!widget.settings.noticeCheckEnabled || !widget.auth.isLoggedIn) {
-      NoticeBadgeController.instance.clear();
-      NoticeNavStore.instance.clear();
+      UnreadCenter.instance.clear();
       return;
     }
-    NoticeBadgeController.instance.check(force: force);
+    UnreadCenter.instance.check(force: force);
   }
 
   @override

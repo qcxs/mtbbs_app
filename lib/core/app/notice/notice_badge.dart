@@ -24,7 +24,13 @@ class NoticeBadgeController extends ChangeNotifier {
   static const Duration minInterval = Duration(minutes: 5);
 
   Map<String, int> _byGroup = const {};
-  bool _hasNewPm = false;
+
+  /// 未读私信的**会话**（对方 uid）。点开会话并加载成功时乐观移除。
+  Set<String> _pmUnreadUids = const {};
+
+  /// 探测说"有未读私信"但拿不到具体会话（模板缺头像链接等）时的兜底标记
+  bool _pmUnreadFallback = false;
+
   int _lastCheckAt = 0;
   bool _inFlight = false;
 
@@ -39,8 +45,38 @@ class NoticeBadgeController extends ChangeNotifier {
   int countOf(String view) =>
       NoticeNavStore.instance.subtypeSum(view) ?? (_byGroup[view] ?? 0);
 
-  /// 是否有未读私信（Discuz 的 header 只给"有/无"，不给条数）
-  bool get hasNewPm => _hasNewPm;
+  /// 是否有未读私信（Discuz 头部/私信列表页只给"有/无"与条数，不给逐条）
+  bool get hasNewPm =>
+      _pmUnreadUids.isNotEmpty || _pmUnreadFallback;
+
+  /// 未读私信会话（对方 uid），供私信列表逐行标红点
+  Set<String> get pmUnreadUids => _pmUnreadUids;
+
+  /// 某个用户的会话是否有未读私信
+  bool isPmConversationUnread(String uid) =>
+      uid.isNotEmpty && _pmUnreadUids.contains(uid);
+
+  /// 打开会话且**加载成功** → 乐观清除该会话未读（服务端在本次 GET 已置已读）。
+  ///
+  /// 不等待下一次探测：私信会话页本身就是"已读"的唯一动作，底栏 / 我的消息 /
+  /// 会话行三处徽标必须立刻跟着变。
+  void markPmConversationRead(String uid) {
+    if (uid.isEmpty) return;
+    final next = {..._pmUnreadUids}..remove(uid);
+    final fallback = next.isEmpty ? false : _pmUnreadFallback;
+    if (setEquals(next, _pmUnreadUids) && fallback == _pmUnreadFallback) return;
+    _pmUnreadUids = Set.unmodifiable(next);
+    _pmUnreadFallback = fallback;
+    notifyListeners();
+  }
+
+  /// 用私信列表页（`isNew`）的会话集合覆盖未读会话（服务端快照）。
+  void applyPmUnreadUids(Set<String> uids) {
+    if (setEquals(_pmUnreadUids, uids) && !_pmUnreadFallback) return;
+    _pmUnreadUids = Set.unmodifiable(uids);
+    _pmUnreadFallback = false;
+    notifyListeners();
+  }
 
   /// 用户勾选的分组未读之和
   int countFor(Set<String> groups) =>
@@ -56,7 +92,7 @@ class NoticeBadgeController extends ChangeNotifier {
   }
 
   /// 是否有任何未读（分组或私信）
-  bool get hasAny => _byGroup.keys.any((k) => countOf(k) > 0) || _hasNewPm;
+  bool get hasAny => _byGroup.keys.any((k) => countOf(k) > 0) || hasNewPm;
 
   /// 检查未读。受 [minInterval] 节流；[force] 用于手动刷新。
   Future<void> check({bool force = false}) async {
@@ -73,12 +109,23 @@ class NoticeBadgeController extends ChangeNotifier {
         byGroup['$k'] = (v as num?)?.toInt() ?? 0;
       });
       final hasNewPm = r['hasNewPm'] == true;
+      final pmUids = <String>{
+        for (final e in (r['pmUnreadUids'] as List<dynamic>? ?? const []))
+          if ('$e'.isNotEmpty) '$e',
+      };
+      // 探测说"有"但拿不到具体会话（模板缺头像链接）→ 退化为整组红点
+      final pmFallback = hasNewPm && pmUids.isEmpty;
       // 探测是"探测那一刻"的权威值。若与"子类型之和"对不上，说明期间来了新消息，
       // 子类型数据已过期 → 丢弃它，让 [countOf] 回到探测值兜底。
       _dropStaleSubtypeCounts(byGroup);
-      if (mapEquals(_byGroup, byGroup) && _hasNewPm == hasNewPm) return;
+      if (mapEquals(_byGroup, byGroup) &&
+          setEquals(_pmUnreadUids, pmUids) &&
+          _pmUnreadFallback == pmFallback) {
+        return;
+      }
       _byGroup = byGroup;
-      _hasNewPm = hasNewPm;
+      _pmUnreadUids = Set.unmodifiable(pmUids);
+      _pmUnreadFallback = pmFallback;
       notifyListeners();
     } catch (e) {
       AppLogger.w('PAGE', 'notice unread check failed: $e');
@@ -100,9 +147,10 @@ class NoticeBadgeController extends ChangeNotifier {
 
   /// 退出登录 / 关掉开关时清空徽标
   void clear() {
-    if (_byGroup.isEmpty && !_hasNewPm) return;
+    if (_byGroup.isEmpty && !hasNewPm) return;
     _byGroup = const {};
-    _hasNewPm = false;
+    _pmUnreadUids = const {};
+    _pmUnreadFallback = false;
     notifyListeners();
   }
 

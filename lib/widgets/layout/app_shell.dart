@@ -6,8 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mtbbs/config/nav_config.dart';
 import 'package:mtbbs/config/notice_config.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
-import 'package:mtbbs/core/app/notice/notice_badge.dart';
-import 'package:mtbbs/core/app/notice/notice_nav_store.dart';
+import 'package:mtbbs/core/app/notice/unread_center.dart';
 import 'package:mtbbs/core/app/nav/tab_retap.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
@@ -140,7 +139,7 @@ class _AppShellState extends State<AppShell> {
   ///
   /// 等价于 RouteAware 的 `didPopNext`，但用**路由位置差**判断：ShellRoute 下
   /// 子路由是替换 shell 的 child、不会 push 到 shell 之上，RouteAware 收不到回调。
-  /// 与其他触发点一样受 [NoticeBadgeController] 的 5 分钟节流。
+  /// 与其他触发点一样受 [UnreadCenter] 的 5 分钟节流。
   void _checkOnRouteChange() {
     final loc = GoRouterState.of(context).uri.toString();
     final wasShell = navItems.any((e) => e.path == _lastLocation);
@@ -177,7 +176,7 @@ class _AppShellState extends State<AppShell> {
     // 离开「消息」= 视为"读完了" → 立刻与服务器对一次账（**强制**，不受 5 分钟节流；
     // 因为此时节流会被"页面计数校正"刚重置过，不强制就永远不触发）
     if (navItems[_currentIndex].path == '/message') _checkUnread(force: true);
-    // 切到「消息」时顺手检查未读（受 NoticeBadgeController 的 5 分钟节流）
+    // 切到「消息」时顺手检查未读（受 UnreadCenter 的 5 分钟节流）
     if (navItems[i].path == '/message') _checkUnread();
     context.go(navItems[i].path);
   }
@@ -185,10 +184,10 @@ class _AppShellState extends State<AppShell> {
   void _checkUnread({bool force = false}) {
     final s = context.read<SettingsProvider>();
     if (!s.noticeCheckEnabled || !context.read<AuthProvider>().isLoggedIn) {
-      NoticeBadgeController.instance.clear();
+      UnreadCenter.instance.clear();
       return;
     }
-    NoticeBadgeController.instance.check(force: force);
+    UnreadCenter.instance.check(force: force);
   }
 
   /// 底栏 / 侧栏图标；「消息」按设置叠加未读徽标（隐藏 / 红点 / 数字）
@@ -196,7 +195,7 @@ class _AppShellState extends State<AppShell> {
     NavItem item,
     bool selected,
     SettingsProvider s,
-    NoticeBadgeController badge, {
+    UnreadCenter unread, {
     double? size,
     Color? color,
   }) {
@@ -208,8 +207,8 @@ class _AppShellState extends State<AppShell> {
     if (item.path != '/message') return icon;
     final mode = s.noticeBadgeMode;
     if (mode == NoticeBadgeMode.hidden || !s.noticeCheckEnabled) return icon;
-    final count = badge.countFor(s.noticeBadgeGroups);
-    final visible = count > 0 || badge.hasNewPm;
+    final count = unread.totalFor(s.noticeBadgeGroups);
+    final visible = count > 0 || unread.pmUnread;
     return Badge(
       isLabelVisible: visible,
       // 数字模式：有数字显示数字，否则退化成红点（如只有未读私信）
@@ -234,8 +233,8 @@ class _AppShellState extends State<AppShell> {
         context.select<AuthProvider, ({String uid, String username})>(
           (a) => (uid: a.uid, username: a.username),
         );
-    // 分组徽标按"子类型求和"推导（数据驱动）→ 子类型计数变化也要重建底栏徽标
-    context.watch<NoticeNavStore>();
+    // 未读徽标按"子类型求和"推导（数据驱动）→ 子类型计数变化也要重建底栏徽标
+    context.watch<UnreadCenter>();
     final item = navItems[_currentIndex];
 
     // 统一按宽度比判断（与页面级 isPortrait 语义一致），
@@ -303,13 +302,13 @@ class _AppShellState extends State<AppShell> {
                   e,
                   false,
                   context.watch<SettingsProvider>(),
-                  context.watch<NoticeBadgeController>(),
+                  context.watch<UnreadCenter>(),
                 ),
                 selectedIcon: _navIcon(
                   e,
                   true,
                   context.watch<SettingsProvider>(),
-                  context.watch<NoticeBadgeController>(),
+                  context.watch<UnreadCenter>(),
                 ),
                 label: e.label,
               ),
@@ -422,7 +421,7 @@ class _AppShellState extends State<AppShell> {
                 item,
                 selected,
                 context.watch<SettingsProvider>(),
-                context.watch<NoticeBadgeController>(),
+                context.watch<UnreadCenter>(),
                 size: 24,
                 color: cs.onSurfaceVariant,
               ),

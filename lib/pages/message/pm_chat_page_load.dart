@@ -76,6 +76,9 @@ extension on _PmChatPageState {
       final resumedFromLimit = _pollPausedReason != null;
       _pollFailures = 0;
       _pollPausedReason = null;
+      // 加载成功 = 用户已看到该会话内容（本次 GET 已在服务端置已读）→
+      // 乐观清除该会话未读，底栏 / 我的消息 / 会话行三处徽标立刻跟着变
+      UnreadCenter.instance.markRead(PmConversationRead(widget.touid));
       final items = page.items;
       final appeared = page.fresh;
       _setState(() {

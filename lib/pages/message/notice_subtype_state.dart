@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:mtbbs/config/notice_config.dart';
-import 'package:mtbbs/core/app/notice/notice_badge.dart';
-import 'package:mtbbs/core/app/notice/notice_nav_store.dart';
+import 'package:mtbbs/core/app/notice/unread_center.dart';
 import 'package:mtbbs/pages/message/paged_list_state.dart';
 import 'package:mtbbs/widgets/layout/state_views.dart';
 import 'package:provider/provider.dart';
 
 /// 提醒 / 我的帖子两类 Tab 的公共「子类型」逻辑：
-/// - 子类型集合来自 [NoticeNavStore]（站点导航）优先，配置兜底
+/// - 子类型集合来自 [UnreadCenter]（站点导航）优先，配置兜底
 /// - 子类型之间可左右滑动（PageView），一级 Tab 只点击（见 message_page.dart）
 /// - 首次拉取时采用站点实际打开的子类型（有未读的那个），用户手点后不再覆盖
 ///
@@ -21,7 +20,7 @@ mixin NoticeSubtypeStateMixin<T extends StatefulWidget>
   List<NoticeType> get configuredTypes;
 
   List<NoticeType> get types =>
-      NoticeNavStore.instance.subtypesOf(noticeView) ?? configuredTypes;
+      UnreadCenter.instance.subtypesOf(noticeView) ?? configuredTypes;
 
   /// 当前请求的子类型；空串 = 尚未确定 → **不传 type**，交给站点挑
   /// 「第一个有未读的子类型」（Discuz 的 `$deftype`）。
@@ -43,21 +42,24 @@ mixin NoticeSubtypeStateMixin<T extends StatefulWidget>
     super.dispose();
   }
 
-  /// 用页面自带的导航与计数校正 UI（站点会按权限/配置增删，见 NoticeNavStore）：
+  /// 用页面自带的导航与计数校正 UI（站点会按权限/配置增删，见 [UnreadCenter]）：
   /// - 尚未手动选过子类型 → 采用站点本次实际打开的那个（= 有未读的那个）
   /// - 分组徽标用页面的**权威计数**覆盖（不能"整组清零"猜：打开「帖子」时
   ///   未读可能全在「点评」上，服务端什么都没置已读）
   void applyNoticeNav(Object? raw) {
     if (raw is! Map) return;
-    final nav = NoticeNavStore.instance;
-    nav.syncFromPage(Map<String, dynamic>.from(raw), requestedView: noticeView);
+    final center = UnreadCenter.instance;
+    center.syncNoticeNav(
+      Map<String, dynamic>.from(raw),
+      requestedView: noticeView,
+    );
     final currentTypes = types;
     if (!_typePicked) {
       // 只有真的有子类型时才采用站点的 activeSubtype；无子类型视图
-      // （system/manage/app）必须忽略它（按 view 取，见 NoticeNavStore）。
+      // （system/manage/app）必须忽略它（按 view 取，见 UnreadCenter）。
       final active = currentTypes.isEmpty
           ? ''
-          : nav.activeSubtypeFor(noticeView);
+          : center.activeSubtypeFor(noticeView);
       final next = active.isNotEmpty
           ? active
           : (currentTypes.isNotEmpty ? currentTypes.first.id : '');
@@ -74,20 +76,19 @@ mixin NoticeSubtypeStateMixin<T extends StatefulWidget>
         setState(() => noticeType = '');
       }
     }
-    NoticeBadgeController.instance.applyViewCounts(nav.viewCounts);
     // 本次拉取已把该子类型的条目置为已读 → 立刻清零它的未读。
     // （子类型计数只可能来自"打开过的提醒页"，header 探测给不到，不清就永远是旧值）
     final activeType = currentTypes.isEmpty
         ? ''
         : (noticeType.isNotEmpty
               ? noticeType
-              : nav.activeSubtypeFor(noticeView));
+              : center.activeSubtypeFor(noticeView));
     if (activeType.isNotEmpty) {
-      nav.markSubtypeRead(noticeView, activeType);
+      center.markRead(NoticeSubtypeRead(noticeView, activeType));
     } else if (currentTypes.isEmpty) {
       // 无子类型的视图（系统提醒/管理工作/应用提醒）：没有可求和的子类型，
       // 直接乐观清零本视图计数（页面渲染的是读前的值）
-      NoticeBadgeController.instance.markViewRead(noticeView);
+      center.markRead(NoticeViewRead(noticeView));
     }
   }
 
@@ -146,8 +147,8 @@ mixin NoticeSubtypeStateMixin<T extends StatefulWidget>
     required Widget Function() body,
     bool alwaysShowHeader = false,
   }) {
-    // 订阅站点导航：子类型未读数变化（读完清零）时刷新 chip
-    context.watch<NoticeNavStore>();
+    // 订阅未读中心：子类型未读数变化（读完清零）时刷新 chip
+    context.watch<UnreadCenter>();
     final currentTypes = types;
 
     // 站点增删子类型 → 把页位置对齐到当前子类型
@@ -219,7 +220,7 @@ mixin NoticeSubtypeStateMixin<T extends StatefulWidget>
     final cs = Theme.of(context).colorScheme;
     final active = noticeType == type;
     // 子类型未读：来自页面子栏的权威计数（服务端置已读之后的值）
-    final count = NoticeNavStore.instance.subtypeCount(noticeView, type);
+    final count = UnreadCenter.instance.subtypeCount(noticeView, type);
     return GestureDetector(
       onTap: () => selectType(type),
       child: Container(

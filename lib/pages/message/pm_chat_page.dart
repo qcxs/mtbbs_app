@@ -8,6 +8,7 @@ import 'package:mtbbs/api/home/pm/export.dart' as pm_api;
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/config/toolbar_config.dart';
 import 'package:mtbbs/core/app/assets/emoji_loader.dart';
+import 'package:mtbbs/core/app/notice/unread_center.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/utils/format/formatters.dart';
 import 'package:mtbbs/core/utils/logger.dart';

@@ -68,7 +68,7 @@ class SettingsProvider extends ChangeNotifier {
   /// 消息未读标记样式（隐藏 / 红点 / 数字）
   NoticeBadgeMode _noticeBadgeMode = NoticeBadgeMode.number;
 
-  /// 是否检查新提醒（关掉后完全不请求，见 NoticeBadgeController）
+  /// 是否检查新提醒（关掉后完全不请求，见 UnreadCenter）
   bool _noticeCheckEnabled = true;
 
   /// 计入底栏未读的分组 id（默认全部，见 notice_config 的 noticeGroups）

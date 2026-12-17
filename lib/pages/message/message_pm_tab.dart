@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:mtbbs/api/home/pm/export.dart' as pm_api;
+import 'package:mtbbs/core/app/notice/unread_center.dart';
 import 'package:mtbbs/pages/message/paged_list_state.dart';
 import 'package:mtbbs/services/api_service.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
@@ -18,6 +20,21 @@ class _PmTabState extends State<PmTab> with PagedListStateMixin<PmTab> {
   @override
   Future<Map<String, dynamic>> fetchPage(int page) =>
       pm_api.getPmList(ApiService().dio, page: page);
+
+  /// 列表第 1 页是服务端的未读快照（`isNew`）→ 覆盖未读会话集合。
+  ///
+  /// 只在首页应用：`loadMore` 不会调用本钩子；未读会话总在最新一页。
+  @override
+  void onPageFetched(Map<String, dynamic> result) {
+    final uids = <String>{};
+    for (final raw in (result['items'] as List<dynamic>? ?? const [])) {
+      if (raw is Map && raw['isNew'] == true) {
+        final uid = '${raw['uid'] ?? ''}';
+        if (uid.isNotEmpty) uids.add(uid);
+      }
+    }
+    UnreadCenter.instance.applyPmUnreadUids(uids);
+  }
 
   /// 打开与某用户的聊天页
   void _openChat(Map<String, dynamic> item) {
@@ -41,7 +58,9 @@ class _PmTabState extends State<PmTab> with PagedListStateMixin<PmTab> {
     final cs = Theme.of(context).colorScheme;
     final uid = item['uid'] as String? ?? '';
     final username = item['username'] as String? ?? '';
-    final isNew = item['isNew'] as bool? ?? false;
+    // 红点以未读中心的会话集合为准（不是列表快照的 isNew）：
+    // 点开会话后乐观清除，返回本页时红点要立刻消失，无需重新拉列表。
+    final unread = context.watch<UnreadCenter>().isPmUnread(uid);
     final lastMessage = item['lastMessage'] as String? ?? '';
     final messageCount = item['messageCount'] as String? ?? '';
     final time = item['time'] as String? ?? '';
@@ -64,7 +83,7 @@ class _PmTabState extends State<PmTab> with PagedListStateMixin<PmTab> {
               Stack(
                 children: [
                   UserAvatar(uid: uid, radius: 20),
-                  if (isNew)
+                  if (unread)
                     Positioned(
                       right: 0,
                       top: 0,
@@ -89,7 +108,7 @@ class _PmTabState extends State<PmTab> with PagedListStateMixin<PmTab> {
                         Text(
                           username,
                           style: TextStyle(
-                            fontWeight: isNew
+                            fontWeight: unread
                                 ? FontWeight.w600
                                 : FontWeight.normal,
                             fontSize: 14,

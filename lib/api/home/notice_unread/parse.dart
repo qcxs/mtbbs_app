@@ -1,5 +1,6 @@
 import 'package:html/dom.dart' as dom;
 import 'package:mtbbs/api/helpers.dart';
+import 'package:mtbbs/core/utils/format/uid_util.dart';
 
 /// 解析页面头部的提醒计数（见 http.dart 的说明）。
 ///
@@ -24,6 +25,10 @@ import 'package:mtbbs/api/helpers.dart';
 /// <a href="...do=notice&view=interactive" title="1条坛友互动">坛友互动</a>
 /// ```
 /// 详见 docs/07 #96。
+///
+/// **克米 PC 的私信没有任何标记**（docs/07 #139）：头部是
+/// `<a href="...do=pm" target="_blank">消息</a>`，无 class / title / em / id，
+/// 从这里永远读不出私信状态；私信未读改由 [parsePmUnread] 单独取。
 Map<String, dynamic> parseUnread(String body, int statusCode) {
   final pre = prepareDoc(body, statusCode);
   if (pre.error != null) return pre.error!;
@@ -116,6 +121,54 @@ Map<String, dynamic> parseUnread(String body, int statusCode) {
     'byGroup': byGroup,
     'hasNewPm': hasNewPm,
     'follower': follower,
+  };
+}
+
+/// 私信未读（`do=pm&filter=privatepm` 列表页，见 http.dart 的 `getPmUnreadPage`）。
+///
+/// **只认两处**：
+/// - 顶部提示条：`点击这里查看 <strong class="xi1">1</strong> 条未读消息`
+/// - 未读会话行：`dl[id^="pmlist_"].newpm`（顺带取对方 uid，供"点开会话即清该会话"）
+///
+/// **不要**用 `div.newpm_avt`：它是无条件渲染的装饰层（实测一页 15 个，其中只有
+/// 1 个会话真正未读），拿它当信号会永远"有未读"。
+///
+/// 打开本页**不会**置已读（置已读在 `subop=view` 打开会话时），可安全用于轮询。
+///
+/// 返回 `{success, hasNewPm, count, pmUnreadUids}`：`count` 是未读**消息条数**，
+/// `pmUnreadUids` 是未读**会话**（对方 uid）列表——两者数量可能不同。
+Map<String, dynamic> parsePmUnread(String body, int statusCode) {
+  final pre = prepareDoc(body, statusCode);
+  if (pre.error != null) return pre.error!;
+  final doc = pre.doc!;
+
+  // 未读会话（对方 uid）：会话行的头像链接指向 `space-uid-{uid}.html`
+  final unreadUids = <String>[];
+  for (final dl in doc.querySelectorAll('dl[id^="pmlist_"]')) {
+    if (!dl.classes.contains('newpm')) continue;
+    final href = dl.querySelector('dd.avt a')?.attributes['href'] ?? '';
+    final uid = uidFromHref(href, strict: true);
+    if (uid != null && uid.isNotEmpty && !unreadUids.contains(uid)) {
+      unreadUids.add(uid);
+    }
+  }
+
+  // 顶部提示条：数量最准（一个会话里有多条未读时也按总条数给）
+  var count = 0;
+  final banner = doc.querySelector('.tbms');
+  if (banner != null) {
+    final m = RegExp(r'(\d+)\s*条未读消息').firstMatch(banner.text);
+    if (m != null) count = int.parse(m.group(1)!);
+  }
+  // 兜底：未读会话行（模板把提示条去掉时）
+  if (count == 0) count = unreadUids.length;
+
+  return {
+    'success': true,
+    'hasNewPm': count > 0,
+    'count': count,
+    'pmUnreadUids': unreadUids,
+    '_health': const {'parser': 'pm_unread', 'missing': <String>[]},
   };
 }
 

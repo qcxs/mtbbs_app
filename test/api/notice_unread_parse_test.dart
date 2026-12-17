@@ -62,4 +62,77 @@ void main() {
       expect(r['hasNewPm'], true);
     });
   });
+
+  group('私信未读（私信列表页）', () {
+    const head =
+        '<html><body><div id="ct">'
+        '<input type="hidden" name="formhash" value="abc12345" />';
+    const tail = '</div></body></html>';
+
+    test('顶部提示条：N 条未读消息 + 未读会话 uid', () {
+      const html =
+          '$head'
+          '<div class="tbms mtm mbm">'
+          '<a href="home.php?mod=space&amp;do=pm&amp;filter=newpm" class="xi2">'
+          '点击这里查看 <strong class="xi1">2</strong> 条未读消息</a></div>'
+          '<dl id="pmlist_48846" class="bbda cur1 cl newpm">'
+          '<dd class="m avt">'
+          '<a href="https://bbs.binmt.cc/space-uid-152009.html">'
+          '<img src="a.png"></a>'
+          '<div class="newpm_avt" title="有未读消息"></div></dd>'
+          '</dl>'
+          '$tail';
+
+      final r = parsePmUnread(html, 200);
+
+      expect(r['success'], true);
+      expect(r['hasNewPm'], true);
+      expect(r['count'], 2);
+      expect(r['pmUnreadUids'], ['152009']);
+    });
+
+    test('无提示条时按未读会话行判断；newpm_avt 装饰层不算', () {
+      const html =
+          '$head'
+          '<dl id="pmlist_48846" class="bbda cur1 cl newpm">'
+          '<dd class="m avt">'
+          '<a href="https://bbs.binmt.cc/space-uid-152009.html">'
+          '<img src="a.png"></a>'
+          '<div class="newpm_avt" title="有未读消息"></div></dd>'
+          '</dl>'
+          // 已读会话也会渲染 newpm_avt（实测一页 15 个），不能当信号
+          '<dl id="pmlist_46034" class="bbda cur1 cl">'
+          '<dd class="m avt">'
+          '<a href="https://bbs.binmt.cc/space-uid-145182.html">'
+          '<img src="b.png"></a>'
+          '<div class="newpm_avt" title="有未读消息"></div></dd>'
+          '</dl>'
+          '$tail';
+
+      final r = parsePmUnread(html, 200);
+
+      expect(r['hasNewPm'], true);
+      expect(r['count'], 1);
+      expect(r['pmUnreadUids'], ['152009']);
+    });
+
+    test('全部已读（只有装饰层）→ 无未读私信', () {
+      const html =
+          '$head'
+          '<dl id="pmlist_46034" class="bbda cur1 cl">'
+          '<dd class="m avt">'
+          '<a href="https://bbs.binmt.cc/space-uid-145182.html">'
+          '<img src="b.png"></a>'
+          '<div class="newpm_avt" title="有未读消息"></div></dd>'
+          '</dl>'
+          '$tail';
+
+      final r = parsePmUnread(html, 200);
+
+      expect(r['success'], true);
+      expect(r['hasNewPm'], false);
+      expect(r['count'], 0);
+      expect(r['pmUnreadUids'], isEmpty);
+    });
+  });
 }

@@ -120,6 +120,8 @@ extension on _PmChatPageState {
         return;
       }
       _pollFailures = 0;
+      // 轮询成功 = 用户正在看这个会话，新到的消息同样视为已读
+      UnreadCenter.instance.markRead(PmConversationRead(widget.touid));
       // 请求期间若开始了发送 / 重拉，本次轮询结果已过期：直接丢弃，
       // 否则会把服务端那条重复灌进列表（表现为"发送中突然多出一条"）
       if (_sending || _loading) return;
