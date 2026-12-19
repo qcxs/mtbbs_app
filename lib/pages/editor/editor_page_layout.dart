@@ -133,12 +133,6 @@ extension on _EditorPageState {
                       onTap: (_) => _saveManualSnapshot(),
                     ),
                     ActionSpec(
-                      id: 'editor_history',
-                      label: '编辑历史',
-                      icon: Icons.history,
-                      onTap: (_) => _openHistoryPage(),
-                    ),
-                    ActionSpec(
                       id: 'editor_markdown',
                       label: '导入 Markdown',
                       icon: Icons.article_outlined,

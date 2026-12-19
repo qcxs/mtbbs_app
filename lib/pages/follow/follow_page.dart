@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mtbbs/api/home/follow/export.dart' as follow_api;
 import 'package:mtbbs/api/home/space/export.dart' as space_api;
+import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/utils/logger.dart';
+import 'package:mtbbs/models/social_library.dart';
 import 'package:mtbbs/services/api_service.dart';
+import 'package:mtbbs/services/social_library_service.dart';
 import 'package:mtbbs/widgets/common/account_header.dart';
 import 'package:mtbbs/widgets/common/filter_search_field.dart';
 import 'package:mtbbs/widgets/common/page_actions.dart';
@@ -14,6 +19,7 @@ import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:mtbbs/widgets/layout/page_error_widget.dart';
 import 'package:mtbbs/widgets/layout/pagination_bar.dart';
 import 'package:mtbbs/widgets/layout/state_views.dart';
+import 'package:provider/provider.dart';
 
 /// 关注/粉丝列表页面（移动端命名：关注=following、粉丝=follower）
 ///
@@ -49,7 +55,10 @@ class _FollowPageState extends State<FollowPage> {
   String _searchQuery = '';
   Map<String, dynamic>? _account;
   int _page = 1;
-  int _totalPages = 1;
+
+  /// 0 = 服务器未提供总页数（只有上一页/下一页）
+  int _totalPages = 0;
+  bool _hasMore = true;
   bool _isLoading = false;
   String? _error;
 
@@ -126,10 +135,25 @@ class _FollowPageState extends State<FollowPage> {
             ),
           );
         _page = (result['currentPage'] as num?)?.toInt() ?? page;
-        _totalPages = (result['totalPages'] as num?)?.toInt() ?? 1;
+        _totalPages = (result['totalPages'] as num?)?.toInt() ?? 0;
+        _hasMore = result['hasMore'] as bool? ?? _totalPages > 1;
         _error = null;
         _isLoading = false;
       });
+
+      // 顺带落库（零额外请求）：只有"我的"列表入库，他人列表不碰
+      if (_uid.isEmpty && mounted) {
+        unawaited(
+          SocialLibraryService.instance.recordUserPage(
+            host: SiteStore.instance.host,
+            viewerUid: context.read<AuthProvider>().uid,
+            type: widget.isFollowing
+                ? SocialListType.following
+                : SocialListType.follower,
+            items: _items,
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       AppLogger.w('PAGE', 'FollowPage error: $e');
@@ -199,10 +223,13 @@ class _FollowPageState extends State<FollowPage> {
           _buildAccountHeader(),
           _buildSearchBar(),
           Expanded(child: _buildBody()),
-          if (_totalPages > 1 && !_isLoading && _error == null)
+          if ((_totalPages > 1 || _hasMore || _page > 1) &&
+              !_isLoading &&
+              _error == null)
             BottomPaginationBar(
               page: _page,
               totalPages: _totalPages,
+              hasMore: _hasMore,
               onGoToPage: _goToPage,
             ),
         ],

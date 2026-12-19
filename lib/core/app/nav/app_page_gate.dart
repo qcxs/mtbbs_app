@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mtbbs/core/app/site/session_registry.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/settings/settings_repository.dart';
+import 'package:mtbbs/core/utils/url/url_builder.dart';
 import 'package:mtbbs/core/utils/url/url_util.dart';
 
 /// 可被内置浏览器「接管回退」的 App 页面注册表 + 开关状态。
@@ -188,8 +189,7 @@ String? siteUrlFor(String appPath) {
   switch (id) {
     case 'thread':
       if (seg.isEmpty) return null;
-      return '$base/forum.php?mod=viewthread&tid=$seg'
-          '${page > 1 ? '&page=$page' : ''}';
+      return threadUrl(base, seg, page: page);
 
     case 'user':
       if (seg.isEmpty || seg == 'self') {

@@ -78,13 +78,10 @@ void main() {
 
   group('siteUrlFor - App 路径 → 站内 URL', () {
     test('帖子详情', () {
-      expect(
-        siteUrlFor('/thread/123'),
-        '$base/forum.php?mod=viewthread&tid=123',
-      );
+      expect(siteUrlFor('/thread/123'), '$base/thread-123-1-1.html');
       expect(
         siteUrlFor('/thread/123?page=3'),
-        '$base/forum.php?mod=viewthread&tid=123&page=3',
+        '$base/thread-123-3-1.html',
       );
     });
 
@@ -194,7 +191,7 @@ void main() {
       final target = appPageRedirect('/thread/123');
       expect(
         target,
-        '/browser?url=${Uri.encodeComponent('$base/forum.php?mod=viewthread&tid=123')}&intercept=false',
+        '/browser?url=${Uri.encodeComponent('$base/thread-123-1-1.html')}&intercept=false',
       );
       // 未关闭的页面不受影响
       expect(appPageRedirect('/user/1'), isNull);
@@ -247,7 +244,7 @@ void main() {
       expect(appPageRedirect('/thread/123'), contains('/browser?url='));
       expect(
         appPageRedirect('/thread/123'),
-        contains(Uri.encodeComponent('tid=123')),
+        contains(Uri.encodeComponent('thread-123-1-1.html')),
       );
       // Tab 等算不出地址的页 → 退化到站点首页（浏览器至少能打开）
       expect(

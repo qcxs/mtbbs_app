@@ -37,7 +37,7 @@ Map<String, dynamic> parseThreadListPage(String body, int statusCode) {
   if (pre.error != null) return pre.error!;
   final doc = pre.doc!;
 
-  final pagination = extractPagination(doc);
+  final pg = pagedFields(doc);
 
   // 检测是否包含帖子列表（兼容三种模板）
   final hasThreadList =
@@ -51,8 +51,8 @@ Map<String, dynamic> parseThreadListPage(String body, int statusCode) {
       'success': true,
       'threads': <Map<String, dynamic>>[],
       'count': 0,
-      'currentPage': pagination['currentPage'] ?? 1,
-      'totalPages': pagination['totalPages'] ?? 1,
+      'currentPage': pg['currentPage'],
+      'totalPages': pg['totalPages'],
       'hasMore': false,
       '_health': const {'parser': 'skipped', 'missing': <String>[]},
     };
@@ -62,16 +62,13 @@ Map<String, dynamic> parseThreadListPage(String body, int statusCode) {
   final info = parseThreadListInfo(body, doc: doc);
   final threads = info.items;
 
-  final cp = pagination['currentPage'] ?? 1;
-  final tp = pagination['totalPages'] ?? 1;
-
   return {
     'success': true,
     'threads': threads.map((t) => t.toJson()).toList(),
     'count': threads.length,
-    'currentPage': cp,
-    'totalPages': tp,
-    'hasMore': cp < tp,
+    'currentPage': pg['currentPage'],
+    'totalPages': pg['totalPages'],
+    'hasMore': pg['hasMore'],
     '_health': {
       'parser': info.parser,
       // 容器存在却解析不出帖子 = 结构可能变了（区别于"版块确实没帖子"）。
@@ -85,16 +82,20 @@ Map<String, dynamic> parseThreadListPage(String body, int statusCode) {
 
 /// 标准分页字段：`{currentPage, totalPages, hasMore}`
 ///
-/// parse 层返回结构里用 `...pagedFields(doc)` 展开，统一 `?? 1` 兜底与
-/// `hasMore = 当前页 < 总页数` 的判定，避免各文件重复同一段样板代码。
+/// parse 层返回结构里用 `...pagedFields(doc)` 展开，统一避免各文件重复同一段样板代码。
+///
+/// **`totalPages = 0` 表示未知**：个人空间帖子列表（我的帖子/最近回复）只渲染
+/// 「上一页/下一页」，拿不到总页数；这时不要用 1 冒充——调用方会以为真的只有一页。
+/// `hasMore` 才是"还有下一页"的可靠信号（见 [hasNextPage]）。
 Map<String, dynamic> pagedFields(dom.Document doc) {
-  final pagination = extractPagination(doc);
+  final pagination = extractPagination(doc, honestUnknown: true);
   final currentPage = pagination['currentPage'] ?? 1;
-  final totalPages = pagination['totalPages'] ?? 1;
+  final totalPages = pagination['totalPages'] ?? 0;
   return {
     'currentPage': currentPage,
     'totalPages': totalPages,
-    'hasMore': currentPage < totalPages,
+    'hasMore':
+        (totalPages > 0 && currentPage < totalPages) || hasNextPage(doc),
   };
 }
 

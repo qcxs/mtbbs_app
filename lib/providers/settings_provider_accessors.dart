@@ -84,6 +84,9 @@ extension SettingsAccessors on SettingsProvider {
 
   /// 当前站点的个人空间数据源覆盖
   String get spaceSource => _currentSite.content.spaceSource;
+
+  /// 当前站点的帖子链接是否用伪静态（内置站点默认开，第三方默认关）
+  bool get prettyThreadLinks => _currentSite.content.prettyThreadLinks;
   int get avatarCacheDays => _avatarCacheDays;
   int get emojiCacheDays => _emojiCacheDays;
   int get imageCacheDays => _imageCacheDays;
@@ -100,6 +103,12 @@ extension SettingsAccessors on SettingsProvider {
 
   /// 单帖最大缓存大小（KB）
   int get threadCacheMaxKB => _threadCacheMaxKB;
+
+  /// 本地资料库后台补全开关（默认关闭）
+  bool get socialSyncEnabled => _socialSyncEnabled;
+
+  /// 搜索页是否顺带搜本地资料库（默认开启）
+  bool get socialSearchInSearchPage => _socialSearchInSearchPage;
   ThemeMode get themeMode => _themeMode;
   Color get seedColor => _seedColor;
   bool get isPureBlackTheme => _isPureBlackTheme;

@@ -41,7 +41,10 @@ class _GroupCategoryPageState extends State<GroupCategoryPage> {
   String? _error;
   List<Map<String, dynamic>> _groups = [];
   late int _page = widget.initialPage;
-  int _totalPages = 1;
+
+  /// 0 = 服务器未提供总页数
+  int _totalPages = 0;
+  bool _hasMore = true;
 
   @override
   void initState() {
@@ -73,7 +76,8 @@ class _GroupCategoryPageState extends State<GroupCategoryPage> {
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
         _page = r['currentPage'] as int? ?? page;
-        _totalPages = r['totalPages'] as int? ?? 1;
+        _totalPages = r['totalPages'] as int? ?? 0;
+        _hasMore = r['hasMore'] as bool? ?? _totalPages > 1;
         _loading = false;
       });
     } catch (e) {
@@ -156,10 +160,13 @@ class _GroupCategoryPageState extends State<GroupCategoryPage> {
       body: Column(
         children: [
           Expanded(child: _buildBody()),
-          if (!_loading && _error == null && _totalPages > 1)
+          if (!_loading &&
+              _error == null &&
+              (_totalPages > 1 || _hasMore || _page > 1))
             BottomPaginationBar(
               page: _page,
               totalPages: _totalPages,
+              hasMore: _hasMore,
               onGoToPage: (p) {
                 _fetch(p);
               },

@@ -120,8 +120,7 @@ extension on _ThreadViewPageState {
           'authorUid': _data!.mainPost?.uid ?? '',
           'time': _data!.mainPost?.postTime ?? '',
           'page': _currentPage,
-          'url':
-              '${_session.baseUrl}/forum.php?mod=viewthread&tid=${widget.tid}',
+          'url': threadUrl(_session.baseUrl, widget.tid),
         },
       ),
     );
@@ -148,7 +147,7 @@ extension on _ThreadViewPageState {
           title: data.title,
           subtitle: data.mainPost?.username ?? '',
           authorUid: data.mainPost?.uid ?? '',
-          url: '${_session.baseUrl}/forum.php?mod=viewthread&tid=${widget.tid}',
+          url: threadUrl(_session.baseUrl, widget.tid),
           page: _currentPage,
           addedAt: DateTime.now(),
           updatedAt: DateTime.now(),

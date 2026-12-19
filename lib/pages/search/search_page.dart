@@ -1,19 +1,33 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/utils/url/url_router.dart';
 import 'package:mtbbs/core/utils/format/username_validator.dart';
+import 'package:mtbbs/models/social_library.dart';
 import 'package:mtbbs/providers/search_history_provider.dart';
+import 'package:mtbbs/providers/settings_provider.dart';
+import 'package:mtbbs/services/social_library_service.dart';
 import 'package:mtbbs/api/home/space/export.dart' as space_api;
 import 'package:mtbbs/services/api_service.dart';
 import 'package:mtbbs/models/user_profile.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
+import 'package:mtbbs/widgets/common/user_avatar.dart';
+
+part 'search_page_history.dart';
 
 /// 搜索页面
 ///
 /// 独立路由页面，避免 AlertDialog 的布局限制。
 /// 独立使用 SearchHistoryProvider 存储搜索历史，不与浏览历史混淆。
+///
+/// 除「站内搜索 / Bing / 打开链接 / 找用户」外，输入时还会顺带搜**本地资料库**
+/// （关注/粉丝/好友/收藏/我的帖子，见 `social.sembast`）：这些页面加载时已顺带
+/// 入库，所以能搜到服务器"只能翻页"的旧条目。可在
+/// 设置 → 存储与工具 → 本地资料库 →「搜索页显示本地结果」关掉。
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
 
@@ -22,9 +36,17 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage> {
+  /// 本地资料库结果最多预览几条（完整搜索在「本地资料库」页）
+  static const int _kSocialPreview = 6;
+
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
   bool _isUrl = false;
+
+  Timer? _socialDebounce;
+  String _socialQuery = '';
+  List<SocialSearchHit> _socialHits = const [];
+  int _socialTotal = 0;
 
   @override
   void initState() {
@@ -35,6 +57,7 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   void dispose() {
+    _socialDebounce?.cancel();
     _controller.removeListener(_onTextChanged);
     _controller.dispose();
     _focusNode.dispose();
@@ -44,6 +67,45 @@ class _SearchPageState extends State<SearchPage> {
   void _onTextChanged() {
     setState(() {
       _isUrl = UrlRouter.looksLikeUrl(_controller.text);
+    });
+    _scheduleSocialSearch(_controller.text.trim());
+  }
+
+  // ==================== 本地资料库（只读本机，不发请求） ====================
+
+  /// 输入防抖后再查本地库；URL 与空输入不查
+  void _scheduleSocialSearch(String text) {
+    _socialDebounce?.cancel();
+    final enabled = context.read<SettingsProvider>().socialSearchInSearchPage;
+    if (text.isEmpty || _isUrl || !enabled) {
+      if (_socialHits.isNotEmpty || _socialQuery.isNotEmpty) {
+        setState(() {
+          _socialQuery = '';
+          _socialHits = const [];
+          _socialTotal = 0;
+        });
+      }
+      return;
+    }
+    _socialDebounce = Timer(
+      const Duration(milliseconds: 250),
+      () => _runSocialSearch(text),
+    );
+  }
+
+  Future<void> _runSocialSearch(String text) async {
+    final auth = context.read<AuthProvider>();
+    if (!auth.isLoggedIn) return;
+    final hits = await SocialLibraryService.instance.search(
+      host: SiteStore.instance.host,
+      viewerUid: auth.uid,
+      query: text,
+    );
+    if (!mounted) return;
+    setState(() {
+      _socialQuery = text;
+      _socialTotal = hits.length;
+      _socialHits = hits.take(_kSocialPreview).toList();
     });
   }
 
@@ -177,6 +239,9 @@ class _SearchPageState extends State<SearchPage> {
     final searchHistory = context.watch<SearchHistoryProvider>();
     final allItems = searchHistory.getAll();
     final text = _controller.text.trim();
+    final socialEnabled = context
+        .watch<SettingsProvider>()
+        .socialSearchInSearchPage;
 
     return Scaffold(
       appBar: AppBar(
@@ -205,93 +270,21 @@ class _SearchPageState extends State<SearchPage> {
             ),
         ],
       ),
-      body: text.isNotEmpty ? _buildSuggestions(text) : _buildHistory(allItems),
-    );
-  }
-
-  // ==================== 历史记录（点击填充搜索框） ====================
-
-  Widget _buildHistory(List<SearchHistoryItem> items) {
-    final cs = Theme.of(context).colorScheme;
-    if (items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.search, size: 48, color: cs.surfaceContainerHigh),
-            const SizedBox(height: 12),
-            Text(
-              '暂无搜索历史',
-              style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      itemCount: items.length + 1,
-      separatorBuilder: (_, __) => const Divider(height: 1, indent: 56),
-      itemBuilder: (_, i) {
-        if (i == 0) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                Text(
-                  '搜索历史',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () {
-                    context.read<SearchHistoryProvider>().clear();
-                  },
-                  child: Text(
-                    '清空',
-                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-        final item = items[i - 1];
-        return ListTile(
-          dense: true,
-          leading: Icon(Icons.history, size: 18, color: cs.onSurfaceVariant),
-          title: Text(
-            item.text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14),
-          ),
-          subtitle: Text(
-            '点击填充到搜索框',
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-          ),
-          trailing: IconButton(
-            icon: Icon(Icons.close, size: 16, color: cs.onSurfaceVariant),
-            onPressed: () {
-              context.read<SearchHistoryProvider>().remove(item.text);
-            },
-          ),
-          onTap: () => _fillFromHistory(item.text),
-        );
-      },
+      body: text.isNotEmpty
+          ? _buildSuggestions(text, socialEnabled: socialEnabled)
+          : _buildHistory(allItems),
     );
   }
 
   // ==================== 搜索建议 ====================
 
-  Widget _buildSuggestions(String text) {
+  Widget _buildSuggestions(String text, {required bool socialEnabled}) {
     final cs = Theme.of(context).colorScheme;
     final domain = Uri.tryParse(SiteStore.instance.baseUrl)?.host ?? '';
+    final showSocial = socialEnabled &&
+        !_isUrl &&
+        _socialHits.isNotEmpty &&
+        _socialQuery == text;
 
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
@@ -328,6 +321,42 @@ class _SearchPageState extends State<SearchPage> {
           ),
           const Divider(height: 16),
         ],
+        // 本地资料库命中（关注/粉丝/好友/收藏/我的帖子）：只读本机，不发请求。
+        // 放在"搜索"之前：用户想找自己收藏过的东西时，本地命中通常比站内搜索更准。
+        if (showSocial) ...[
+          Row(
+            children: [
+              Text(
+                '本地资料库',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '共 $_socialTotal 条',
+                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          for (final hit in _socialHits) _socialHitCard(hit),
+          if (_socialTotal > _socialHits.length)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
+              child: Text(
+                '仅显示前 ${_socialHits.length} 条，完整搜索见 设置 → 存储与工具 → 本地资料库',
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              ),
+            ),
+          const Divider(height: 16),
+        ],
         Text(
           '搜索',
           style: TextStyle(
@@ -352,6 +381,56 @@ class _SearchPageState extends State<SearchPage> {
           onTap: () => _performBingSearch(text),
         ),
       ],
+    );
+  }
+
+  /// 本地资料库命中卡片：用户 → 主页，帖子/收藏 → 帖子详情
+  Widget _socialHitCard(SocialSearchHit hit) {
+    final cs = Theme.of(context).colorScheme;
+    final isUser = hit.kind == SocialHitKind.user;
+    final listLabel = hit.listLabel;
+    final parts = <String>[
+      if (listLabel.isNotEmpty) listLabel,
+      if (hit.subtitle.isNotEmpty) hit.subtitle,
+      if (hit.time.isNotEmpty) hit.time,
+    ];
+    // 命中在回复正文/摘要里时（标题看不出来），补一行上下文，解释"为什么搜到"
+    final meta = parts.join(' · ');
+    final snippet = hit.snippetLine;
+    final subtitleText = snippet.isEmpty ? meta : '$meta\n$snippet';
+    final icon = switch (hit.kind) {
+      SocialHitKind.user => Icons.person,
+      SocialHitKind.favorite => Icons.bookmark_outline,
+      SocialHitKind.thread => Icons.article_outlined,
+    };
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: ListTile(
+        leading: isUser
+            ? UserAvatar(uid: hit.id, nickname: hit.title)
+            : CircleAvatar(
+                radius: 18,
+                backgroundColor: cs.onSurfaceVariant.withValues(alpha: 0.1),
+                child: Icon(icon, size: 20, color: cs.onSurfaceVariant),
+              ),
+        title: Text(
+          hit.title,
+          style: const TextStyle(fontSize: 14),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: subtitleText.isEmpty
+            ? null
+            : Text(
+                subtitleText,
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+        trailing: const Icon(Icons.chevron_right, size: 18),
+        onTap: () =>
+            context.push(isUser ? '/user/${hit.id}' : '/thread/${hit.id}'),
+      ),
     );
   }
 

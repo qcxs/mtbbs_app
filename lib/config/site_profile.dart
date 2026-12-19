@@ -10,6 +10,7 @@ class SiteProfile {
     this.markdownTag = false,
     this.groups = false,
     this.legacyCharset = 'utf-8',
+    this.prettyThreadLinks = false,
   });
 
   /// 稳定 id（日志 / 调试用，勿改）
@@ -31,6 +32,14 @@ class SiteProfile {
   /// 旧持久化数据缺 `charset` 字段时的兜底编码。
   final String legacyCharset;
 
+  /// 该站点的**默认**是否使用伪静态帖子链接（`thread-{tid}-{page}-1.html`）。
+  ///
+  /// 只有确认支持的内置站点（MT / 52pojie）为 true；第三方论坛默认关闭，
+  /// 沿用 `forum.php?mod=viewthread&tid=` 形式——伪静态由服务端 rewrite 支持，
+  /// 不是所有 Discuz 都开了。用户可在「站点设置 → 伪静态帖子链接」里覆盖
+  /// （见 `SiteContentSettings.prettyThreadLinks`）。
+  final bool prettyThreadLinks;
+
   bool matches(String host) => hosts.contains(host);
 }
 
@@ -45,6 +54,7 @@ abstract final class SiteProfiles {
     id: 'mt',
     hosts: ['bbs.binmt.cc'],
     groups: true,
+    prettyThreadLinks: true,
   );
 
   static const SiteProfile pojie = SiteProfile(
@@ -52,6 +62,7 @@ abstract final class SiteProfiles {
     hosts: ['www.52pojie.cn'],
     markdownTag: true,
     legacyCharset: 'gbk',
+    prettyThreadLinks: true,
   );
 
   static const List<SiteProfile> all = [mt, pojie];
@@ -74,4 +85,8 @@ abstract final class SiteProfiles {
 
   /// 旧站点数据缺 `charset` 时按画像兜底
   static String legacyCharsetFor(String host) => forHost(host).legacyCharset;
+
+  /// 该站点默认是否支持伪静态帖子链接（第三方论坛默认 false）
+  static bool prettyThreadLinksFor(String host) =>
+      forHost(host).prettyThreadLinks;
 }

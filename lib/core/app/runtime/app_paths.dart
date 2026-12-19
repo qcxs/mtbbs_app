@@ -63,6 +63,13 @@ class AppPaths {
   static Future<String> get threadDatabasePath async =>
       '${await appDataDir}${p.separator}threads.sembast';
 
+  /// 本地资料库独立数据库 `{appDataDir}/social.sembast`
+  ///
+  /// 关注/粉丝/好友/收藏的本地快照同样是**可重建的派生数据**，
+  /// 与主库隔离：损坏或清空都不影响登录态、设置与历史。
+  static Future<String> get socialDatabasePath async =>
+      '${await appDataDir}${p.separator}social.sembast';
+
   /// 导出兜底目录 `{appDataDir}/exports/`
   ///
   /// 平台「另存为」不可用时，导出文件写入此目录并提示路径。

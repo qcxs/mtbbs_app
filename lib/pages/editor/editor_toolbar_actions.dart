@@ -9,8 +9,7 @@ extension on _EditorPageState {
     onImage: _showImagePickerSheet,
     onAttachment: _showAttachmentPickerSheet,
     onMtImage: _showMtImageDialog,
-    onHistory: _showHistoryDialog,
-    onHistoryPage: _openHistoryPage,
+    onLibrary: _openLibrary,
     onMdImport: _openMdImportSheet,
     onQuickReply: () =>
         showQuickReplyPicker(context, _session.contentCtl, _focusContent),

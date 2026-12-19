@@ -1,50 +1,7 @@
 part of 'editor_page.dart';
 
-/// 各类弹窗/底部面板 — 历史记录、MT 图床、表情、图片、附件选择。
+/// 各类弹窗/底部面板 — MT 图床、表情、图片、附件选择。
 extension on _EditorPageState {
-  /// 插入历史记录弹窗
-  void _showHistoryDialog() {
-    final history = context.read<HistoryProvider>();
-    if (history.totalCount == 0) {
-      showToast('暂无浏览记录');
-      return;
-    }
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        constraints: const BoxConstraints(maxWidth: 420, maxHeight: 480),
-        titlePadding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
-        contentPadding: EdgeInsets.zero,
-        title: Row(
-          children: [
-            const Expanded(
-              child: Text(
-                '插入历史记录',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.close, size: 20),
-              onPressed: () => Navigator.of(ctx).pop(),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-            ),
-          ],
-        ),
-        content: SizedBox(
-          width: 420,
-          height: 400,
-          child: HistoryPicker(
-            onPick: (record) {
-              Navigator.of(ctx).pop();
-              _insertHistoryRecord(record);
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
   /// MT 图床上传 + 历史弹窗
   void _showMtImageDialog() {
     showMtImageSheet(
@@ -55,21 +12,6 @@ extension on _EditorPageState {
         _focusContent();
       },
     );
-  }
-
-  /// 插入一条浏览记录（按站点设置的历史格式）
-  void _insertHistoryRecord(BrowseRecord record) {
-    final settings = context.read<SettingsProvider>();
-    final format = record.type == 'thread'
-        ? settings.historyFormatThread
-        : settings.historyFormatUser;
-    final url = record.info['url']?.toString() ?? '';
-    final text = format.replaceAllMapped(RegExp(r'\{(\w+)\}'), (m) {
-      final key = m.group(1)!;
-      return record.info[key]?.toString() ?? m.group(0)!;
-    });
-    _session.contentCtl.insertLink(url, text: text);
-    _focusContent();
   }
 
   /// 图片管理底部面板（状态与动作见 [ForumImageController]；面板本身是纯 UI）

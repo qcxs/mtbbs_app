@@ -144,17 +144,9 @@ extension _BBCodeToolbarBuild on BBCodeToolbar {
           name: item.name,
           cs: cs,
         );
-      case ToolbarAction.history:
+      case ToolbarAction.library:
         return _toolBtn(
-          icon: Icons.history,
-          tooltip: tooltip,
-          id: item.id,
-          name: item.name,
-          cs: cs,
-        );
-      case ToolbarAction.editHistory:
-        return _toolBtn(
-          icon: Icons.manage_history,
+          icon: Icons.dataset_outlined,
           tooltip: tooltip,
           id: item.id,
           name: item.name,

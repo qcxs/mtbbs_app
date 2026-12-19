@@ -11,7 +11,7 @@ import 'package:mtbbs/widgets/dialog/emoji_picker_sheet.dart';
 /// 工具栏动作中"上下文相关入口"的回调集合。
 ///
 /// 完整版（全屏）与迷你版（帖子页 / 私信页内嵌）共用同一套动作逻辑
-/// （见 [dispatchToolbarItem]），差异只在图片/附件/图床/历史/导入这些
+/// （见 [dispatchToolbarItem]），差异只在图片/附件/图床/资料库/导入这些
 /// 入口各自的实现，由各自的 Surface 注入。
 class EditorActionHooks {
   const EditorActionHooks({
@@ -19,8 +19,7 @@ class EditorActionHooks {
     required this.onImage,
     this.onAttachment,
     this.onMtImage,
-    this.onHistory,
-    this.onHistoryPage,
+    this.onLibrary,
     this.onMdImport,
     this.onQuickReply,
     this.onOpenSettings,
@@ -39,11 +38,8 @@ class EditorActionHooks {
   /// MT 图床面板
   final VoidCallback? onMtImage;
 
-  /// 浏览历史选择器
-  final VoidCallback? onHistory;
-
-  /// 编辑历史页
-  final VoidCallback? onHistoryPage;
+  /// 资料库面板（浏览历史 + 本地资料库，点条目插入光标处）
+  final VoidCallback? onLibrary;
 
   /// 导入 Markdown
   final VoidCallback? onMdImport;
@@ -134,10 +130,8 @@ void _dispatchToolbarAction(
       showColorPickerDialog(context, ctl, hooks.focus, isBackcolor: true);
     case ToolbarAction.fontSize:
       showFontSizePicker(context, ctl, hooks.focus);
-    case ToolbarAction.history:
-      hooks.onHistory?.call();
-    case ToolbarAction.editHistory:
-      hooks.onHistoryPage?.call();
+    case ToolbarAction.library:
+      hooks.onLibrary?.call();
     case ToolbarAction.mdImport:
       hooks.onMdImport?.call();
     case ToolbarAction.quickReply:

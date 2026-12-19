@@ -43,8 +43,7 @@ enum ToolbarAction {
   color,
   backcolor,
   fontSize,
-  history,
-  editHistory,
+  library,
   mdImport,
   mtImage,
   attach,
@@ -227,15 +226,9 @@ const allToolbarItemConfigs = [
     defaultVisible: false,
   ),
   ToolbarItemConfig(
-    action: ToolbarAction.history,
-    id: 'history',
-    name: '历史',
-    group: 'history',
-  ),
-  ToolbarItemConfig(
-    action: ToolbarAction.editHistory,
-    id: 'editHistory',
-    name: '编辑历史',
+    action: ToolbarAction.library,
+    id: 'library',
+    name: '资料库',
     group: 'meta',
   ),
   ToolbarItemConfig(

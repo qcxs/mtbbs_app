@@ -289,19 +289,41 @@ extension on _EditorPageState {
     }
   }
 
-  // ==================== 快照方法 ====================
+  // ==================== 资料库 ====================
 
-  Future<void> _openHistoryPage() async {
-    final result = await context.push<Map<String, dynamic>>(
-      '/editor/history?key=$_session.sessionKey',
-    );
+  /// 打开「资料库」底部面板（搜索 / 历史 / 关注 / 粉丝 / 好友 / 收藏 / 帖子）。
+  ///
+  /// 返回协议：`{'action': 'insert', 'text': '...'}` → 插入到光标处。
+  Future<void> _openLibrary() async {
+    final result = await showEditorLibrarySheet(context);
     if (result == null || !mounted) return;
-    final action = result['action'] as String?;
-    if (action == 'restore') {
-      final snapshotId = result['snapshotId'] as String?;
-      if (snapshotId != null) _restoreSnapshot(snapshotId);
-    }
+    if (result['action'] != 'insert') return;
+    final text = result['text'] as String?;
+    if (text != null && text.isNotEmpty) _insertLibraryText(text);
   }
+
+  /// 把资料库条目插入正文：整次写入走 `contentCtl.value`，
+  /// 由 Flutter 的 UndoHistory 自动入栈（见 docs/07 #8），可一步撤销。
+  ///
+  /// 插入点前一个字符不是空白时先补一个空格，避免「文字@用户名」粘在一起。
+  void _insertLibraryText(String text) {
+    final ctl = _session.contentCtl;
+    final value = ctl.value;
+    final sel = value.selection;
+    var pos = sel.isValid ? sel.start : value.text.length;
+    if (pos < 0 || pos > value.text.length) pos = value.text.length;
+    final needSpace = pos > 0 && !_isWhitespace(value.text.codeUnitAt(pos - 1));
+    final insert = needSpace ? ' $text' : text;
+    ctl.value = TextEditingValue(
+      text: value.text.replaceRange(pos, pos, insert),
+      selection: TextSelection.collapsed(offset: pos + insert.length),
+    );
+    _focusContent();
+  }
+
+  bool _isWhitespace(int codeUnit) =>
+      codeUnit == 0x20 || codeUnit == 0x09 || codeUnit == 0x0A ||
+      codeUnit == 0x0D;
 
   /// 把一份快照数据应用到当前编辑器：媒体 / 界面状态 / 基线。
   ///
@@ -412,55 +434,5 @@ extension on _EditorPageState {
       _hasUnsavedChanges = baseline.hasUnsavedChanges;
     }
   }
-
-  void _restoreSnapshot(String snapshotId) {
-    final historyProv = context.read<EditorHistoryProvider>();
-    final snapshot = historyProv.getSnapshotById(snapshotId);
-    if (snapshot == null) {
-      showToast('快照不存在');
-      return;
-    }
-
-    // 校验编辑器类型一致性，防止跨类型恢复导致 fid/tid/pid 错乱
-    if (snapshot.editorType != widget.type.name) {
-      if (!mounted) return;
-      showToast(
-        '无法恢复：快照类型为"${_typeLabel(snapshot.editorType)}"，'
-        '当前为"$_pageTitle"',
-      );
-      return;
-    }
-
-    _saveManualSnapshot();
-    _applyDraftData(
-      snapshot.data,
-      applySession: true,
-      scrollAfterFrame: true,
-      baselineFallback: true,
-      legacyImages: snapshot.pageData.images,
-    );
-
-    _setState(() {});
-    // 只刷新会话（formhash / 验证码），不重新拉图片/附件：媒体已从快照恢复
-    _doFetchPage(preserveContent: true, fetchMedia: false, soft: true);
-    showToast('已恢复快照');
-    AppLogger.i('EDITOR', 'restored snapshot: $snapshotId');
-  }
 }
 
-String _typeLabel(String type) {
-  switch (type) {
-    case 'post':
-      return '发帖';
-    case 'comment':
-      return '评论';
-    case 'reply':
-      return '回复';
-    case 'editPost':
-      return '编辑帖子';
-    case 'editReply':
-      return '编辑评论';
-    default:
-      return type;
-  }
-}

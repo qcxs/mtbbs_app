@@ -53,7 +53,7 @@ void main() {
         'map': {'精': '1'},
       },
     },
-    if (pagination != null) 'pagination': pagination,
+    'pagination': ?pagination,
   });
 
   Map<String, dynamic> run(ParserRule rule) => applyThreadListRule(
@@ -98,10 +98,13 @@ void main() {
     expect((result['_rule'] as Map)['name'], '测试规则');
   });
 
-  test('未声明分页时复用内置 extractPagination（默认第 1 页）', () {
+  test('未声明分页时复用内置 extractPagination（数字页码推断总页数）', () {
     final result = run(ruleOf());
+    // 内置分页会从分页栏里的数字页码（这里是 7）推断总页数，
+    // 不再一律按"只有 1 页"处理（见 docs/07 #142）
     expect(result['currentPage'], 1);
-    expect(result['hasMore'], isFalse);
+    expect(result['totalPages'], 7);
+    expect(result['hasMore'], isTrue);
   });
 
   test('显式分页规则：多值取最大页码', () {

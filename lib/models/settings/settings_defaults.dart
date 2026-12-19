@@ -162,7 +162,6 @@ Set<String>? actionSlotAllowedIds(String key) {
 const List<Map<String, dynamic>> kEditorActionDefaults = [
   {'id': 'editor_minimize', 'name': '最小化，去浏览', 'visible': true},
   {'id': 'editor_save', 'name': '手动保存', 'visible': true},
-  {'id': 'editor_history', 'name': '编辑历史', 'visible': true},
   {'id': 'editor_markdown', 'name': '导入 Markdown', 'visible': true},
   {'id': 'editor_toolbar', 'name': '工具栏设置', 'visible': true},
   {'id': 'editor_info', 'name': '页面信息', 'visible': true},

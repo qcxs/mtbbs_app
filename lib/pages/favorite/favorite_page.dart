@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mtbbs/api/helpers.dart';
 import 'package:mtbbs/api/home/favorite/export.dart' as favorite_api;
+import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/services/api_service.dart';
+import 'package:mtbbs/services/social_library_service.dart';
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/widgets/common/page_actions.dart';
 import 'package:mtbbs/widgets/layout/load_more_footer.dart';
 import 'package:mtbbs/widgets/layout/page_error_widget.dart';
 import 'package:mtbbs/widgets/layout/state_views.dart';
+import 'package:provider/provider.dart';
 
 /// 我的收藏页面
 ///
@@ -149,6 +154,17 @@ class _FavoritePageState extends State<FavoritePage> {
         _page = 1;
         _isLoading = false;
       });
+
+      // 顺带落库（零额外请求）
+      if (mounted) {
+        unawaited(
+          SocialLibraryService.instance.recordFavoritePage(
+            host: SiteStore.instance.host,
+            viewerUid: context.read<AuthProvider>().uid,
+            items: items,
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       AppLogger.w('PAGE', 'FavoritePage error: $e');
@@ -186,6 +202,17 @@ class _FavoritePageState extends State<FavoritePage> {
         _page = nextPage;
         _isLoadingMore = false;
       });
+
+      // 顺带落库（零额外请求）
+      if (mounted) {
+        unawaited(
+          SocialLibraryService.instance.recordFavoritePage(
+            host: SiteStore.instance.host,
+            viewerUid: context.read<AuthProvider>().uid,
+            items: items,
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       AppLogger.w('PAGE', 'FavoritePage loadMore error: $e');

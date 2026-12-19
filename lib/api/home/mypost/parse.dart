@@ -44,16 +44,14 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
     if (item != null) items.add(item);
   }
 
-  final pagination = extractPagination(doc);
-  final currentPage = pagination['currentPage'] ?? 1;
-  final totalPages = pagination['totalPages'] ?? 1;
+  // 分页信息（totalPages=0 表示未知，hasMore 才可靠）
+  final pg = pagedFields(doc);
 
   return {
     'success': true,
     'items': items,
     'count': items.length,
-    'currentPage': currentPage,
-    'totalPages': totalPages,
+    ...pg,
     // 页面自带导航：站点实际有哪些视图 / 子类型（用于裁剪 Tab，与 notice/parse 同源）
     'nav': parseNoticeNav(doc),
   };

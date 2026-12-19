@@ -14,6 +14,8 @@ import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/models/browse_record.dart';
 import 'package:mtbbs/core/app/assets/emoji_loader.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
+import 'package:mtbbs/models/social_library.dart';
+import 'package:mtbbs/services/social_library_service.dart';
 
 /// 我的帖子/回复页面
 class MyThreadPage extends StatefulWidget {
@@ -79,7 +81,29 @@ class _MyThreadPageState extends State<MyThreadPage> {
   void _onControllerChanged() {
     if (_controller.state == LoadState.loaded) {
       _recordHistory();
+      _recordLocalCopy();
     }
+  }
+
+  /// 顺带落库（零额外请求）：只缓存"自己的"帖子/回复列表。
+  ///
+  /// `uid` 为空或等于当前账号时才算自己的；看他人页面不入库。
+  void _recordLocalCopy() {
+    if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    if (!auth.isLoggedIn) return;
+    final target = widget.uid ?? '';
+    if (target.isNotEmpty && target != auth.uid) return;
+
+    final type = widget.type == 'reply'
+        ? SocialListType.myReply
+        : SocialListType.myThread;
+    SocialLibraryService.instance.recordThreadPage(
+      host: SiteStore.instance.host,
+      viewerUid: auth.uid,
+      list: type,
+      items: _controller.items.map((e) => e.toJson()).toList(),
+    );
   }
 
   void _recordHistory() {

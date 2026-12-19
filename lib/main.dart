@@ -6,6 +6,7 @@ import 'package:flex_seed_scheme/flex_seed_scheme.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:mtbbs/services/api_service.dart';
+import 'package:mtbbs/services/social_sync_service.dart';
 import 'package:mtbbs/services/thread_cache_service.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/core/settings/settings_repository.dart';
@@ -30,6 +31,7 @@ import 'package:mtbbs/core/app/guard/js_challenge_solver.dart';
 import 'package:mtbbs/core/app/guard/verification_gate.dart';
 import 'package:mtbbs/core/app/assets/emoji_loader.dart';
 import 'package:mtbbs/core/app/runtime/event_bus.dart';
+import 'package:mtbbs/core/app/runtime/request_activity.dart';
 import 'package:mtbbs/core/app/notice/unread_center.dart';
 import 'package:mtbbs/core/app/runtime/default_config.dart';
 import 'package:mtbbs/api/forum/misc/export.dart' as forum_misc;
@@ -118,6 +120,8 @@ void main() async {
   // 订阅站点切换事件 — ApiService 已就绪，可安全调用 switchSite
   EventBus.stream.where((e) => e is SiteChangedEvent).listen((_) async {
     ApiService().switchSite();
+    // 切站后本地资料库同步游标属于另一个站点，唤醒调度重新取作用域
+    SocialSyncService.instance.wake();
     // CDN 按站点识别：先探测再加载表情（表情图片 URL 依赖 CDN）
     await detectSiteCdn(host: SiteStore.instance.host);
     await EmojiService().load();
@@ -137,6 +141,15 @@ void main() async {
     ),
   );
   await SessionRegistry.instance.init();
+
+  // 本地资料库后台补全：默认关闭，开启后只在用户安静时逐页抓取**自己的**列表。
+  // 身份用闭包取实时值，切站点 / 切账号无需重启服务。
+  SocialSyncService.instance.bindIdentity(
+    host: () => SiteStore.instance.host,
+    viewerUid: () => auth.isLoggedIn ? auth.uid : '',
+    enabled: () => settings.socialSyncEnabled,
+  );
+  SocialSyncService.instance.start();
 
   // 人机验证页只注入登录 cookie 串（而非整个罐）：罐里可能存着服务端已判过期的
   // 防护 cookie，灌进验证页会让挑战继续拿到旧值，形成"每次冷启动都要验证"的死锁。
@@ -460,12 +473,18 @@ class MyApp extends StatelessWidget {
                 child: _WindowBackgroundSync(
                   // 编辑器可「最小化」到后台：胶囊挂在根 Navigator 之上，
                   // 任意页面（含弹窗）都能看到并一键恢复。
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      child ?? const SizedBox.shrink(),
-                      EditorResumeCapsule(router: router),
-                    ],
+                  child: Listener(
+                    // 全局用户交互时间戳：后台资料库同步靠它判断"用户是否安静"
+                    behavior: HitTestBehavior.translucent,
+                    onPointerDown: (_) =>
+                        RequestActivity.instance.markInteraction(),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        child ?? const SizedBox.shrink(),
+                        EditorResumeCapsule(router: router),
+                      ],
+                    ),
                   ),
                 ),
               ),

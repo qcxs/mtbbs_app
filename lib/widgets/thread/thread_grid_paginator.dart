@@ -5,7 +5,10 @@ extension on _ThreadGridState {
   // ==================== 悬浮翻页按钮 ====================
 
   Widget _buildFloatingPaginator(ThreadListController ctrl, ColorScheme cs) {
-    final pageLabel = '第 ${ctrl.page} 页';
+    // totalPages = 0 表示服务器未提供总页数（只有上一页/下一页的列表）
+    final pageLabel = ctrl.totalPages > 0
+        ? '第 ${ctrl.page} / ${ctrl.totalPages} 页'
+        : '第 ${ctrl.page} 页';
 
     return Material(
       elevation: 4,

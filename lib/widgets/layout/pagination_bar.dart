@@ -5,15 +5,22 @@ import 'package:mtbbs/widgets/dialog/page_jump_dialog.dart';
 ///
 /// 只渲染按钮行，不包含外层容器；调用方可直接使用或放入自己的容器/行中
 /// （如作为底部条、或嵌入头部行）。
+///
+/// **`totalPages = 0` 表示未知**（服务器只给了「下一页」链接）：
+/// 此时指示器显示「第 N 页」而不是「N / 0」，下一页是否可用看 [hasMore]。
 class PaginationBar extends StatelessWidget {
   final int page;
   final int totalPages;
+
+  /// 是否还有下一页；为空时按 `page < totalPages` 推断
+  final bool? hasMore;
   final ValueChanged<int> onGoToPage;
 
   const PaginationBar({
     super.key,
     required this.page,
     required this.totalPages,
+    this.hasMore,
     required this.onGoToPage,
   });
 
@@ -29,6 +36,7 @@ class PaginationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final canNext = hasMore ?? (totalPages > 0 && page < totalPages);
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
@@ -49,7 +57,7 @@ class PaginationBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              '$page / $totalPages',
+              totalPages > 0 ? '$page / $totalPages' : '第 $page 页',
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
             ),
           ),
@@ -57,7 +65,7 @@ class PaginationBar extends StatelessWidget {
         const SizedBox(width: 4),
         IconButton(
           icon: const Icon(Icons.chevron_right, size: 20),
-          onPressed: page < totalPages ? () => onGoToPage(page + 1) : null,
+          onPressed: canNext ? () => onGoToPage(page + 1) : null,
           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
           padding: EdgeInsets.zero,
           tooltip: '下一页',
@@ -74,12 +82,14 @@ class PaginationBar extends StatelessWidget {
 class BottomPaginationBar extends StatelessWidget {
   final int page;
   final int totalPages;
+  final bool? hasMore;
   final ValueChanged<int> onGoToPage;
 
   const BottomPaginationBar({
     super.key,
     required this.page,
     required this.totalPages,
+    this.hasMore,
     required this.onGoToPage,
   });
 
@@ -92,6 +102,7 @@ class BottomPaginationBar extends StatelessWidget {
         child: PaginationBar(
           page: page,
           totalPages: totalPages,
+          hasMore: hasMore,
           onGoToPage: onGoToPage,
         ),
       ),

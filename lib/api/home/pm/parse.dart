@@ -48,17 +48,14 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
     if (item != null) items.add(item);
   }
 
-  // 提取分页信息
-  final pagination = extractPagination(doc);
-  final currentPage = pagination['currentPage'] ?? 1;
-  final totalPages = pagination['totalPages'] ?? 1;
+  // 分页信息（totalPages=0 表示服务器未提供总页数，hasMore 才可靠）
+  final pg = pagedFields(doc);
 
   return {
     'success': true,
     'items': items,
     'count': items.length,
-    'currentPage': currentPage,
-    'totalPages': totalPages,
+    ...pg,
   };
 }
 

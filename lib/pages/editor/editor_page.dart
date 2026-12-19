@@ -14,6 +14,7 @@ import 'package:mtbbs/core/parser/page_fetcher.dart';
 import 'package:mtbbs/core/utils/cache_utils.dart';
 import 'package:mtbbs/core/utils/clipboard_helper.dart';
 import 'package:mtbbs/core/utils/logger.dart';
+import 'package:mtbbs/core/utils/url/url_builder.dart';
 import 'package:mtbbs/core/utils/ui/screen_size_ext.dart';
 import 'package:mtbbs/api/forum/post/upload.dart' as upload_api;
 import 'package:mtbbs/services/api_service.dart';
@@ -21,11 +22,8 @@ import 'package:mtbbs/core/utils/shortcut_helper.dart';
 import 'package:mtbbs/config/toolbar_config.dart';
 import 'package:mtbbs/auth/providers/auth_provider.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
-import 'package:mtbbs/providers/history_provider.dart';
-import 'package:mtbbs/models/browse_record.dart';
 import 'package:mtbbs/models/editor_snapshot.dart';
 import 'package:mtbbs/widgets/bbcode/bbcode_toolbar.dart';
-import 'package:mtbbs/widgets/common/history_picker.dart';
 import 'package:mtbbs/widgets/common/identity_avatar_button.dart';
 import 'package:mtbbs/widgets/common/action_bar/action_spec.dart';
 import 'package:mtbbs/widgets/common/action_bar/app_action_registry.dart';
@@ -47,6 +45,7 @@ import 'package:mtbbs/pages/editor/editor_draft_handoff.dart';
 import 'package:mtbbs/pages/editor/editor_interactions.dart';
 import 'package:mtbbs/pages/editor/editor_intents.dart';
 import 'package:mtbbs/pages/editor/editor_draft_registry.dart';
+import 'package:mtbbs/pages/editor/editor_library_panel.dart';
 import 'package:mtbbs/pages/editor/mt_image_sheet.dart';
 import 'package:mtbbs/pages/editor/md_import_sheet.dart';
 import 'package:mtbbs/services/mt_image_hosting.dart';
@@ -269,7 +268,7 @@ class _EditorPageState extends State<EditorPage> {
     }
     final base = SiteStore.instance.baseUrl;
     if (_session.tid.isNotEmpty) {
-      return '$base/forum.php?mod=viewthread&tid=${_session.tid}';
+      return threadUrl(base, _session.tid);
     }
     if (_session.fid.isNotEmpty) {
       return '$base/forum.php?mod=forumdisplay&fid=${_session.fid}';

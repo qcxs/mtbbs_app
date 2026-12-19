@@ -31,6 +31,7 @@ import 'package:mtbbs/api/forum/viewthread/redirect/export.dart' as redirect_api
 import 'package:mtbbs/api/forum/viewthread/viewpid/export.dart' as viewpid_api;
 import 'package:mtbbs/api/home/favorite/export.dart' as favorite_api;
 import 'package:mtbbs/core/utils/logger.dart';
+import 'package:mtbbs/core/utils/url/url_builder.dart';
 import 'package:mtbbs/core/parser/xml_helper.dart';
 import 'package:mtbbs/core/parser/parse_diagnostics.dart';
 import 'package:mtbbs/widgets/common/parse_health_banner.dart';
@@ -63,6 +64,7 @@ import 'package:mtbbs/models/thread_snapshot.dart';
 import 'package:mtbbs/core/utils/format/formatters.dart';
 
 part 'thread_view_actions.dart';
+part 'thread_view_appbar.dart';
 part 'thread_view_cache.dart';
 part 'thread_view_editor.dart';
 part 'thread_view_layout.dart';
@@ -331,8 +333,7 @@ class _ThreadViewPageState extends State<ThreadViewPage> {
 
   // ==================== Build ====================
 
-  String get _threadUrl =>
-      '${_session.baseUrl}/forum.php?mod=viewthread&tid=${widget.tid}';
+  String get _threadUrl => threadUrl(_session.baseUrl, widget.tid);
 
   @override
   Widget build(BuildContext context) {
@@ -363,118 +364,13 @@ class _ThreadViewPageState extends State<ThreadViewPage> {
           ),
         ),
         surfaceTintColor: cs.surface,
-        actions: [
-          if (!_isCacheMode &&
-              isVertical &&
-              _data != null &&
-              _commentPages.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.forum_outlined, size: 20),
-              tooltip: '滚动到评论区',
-              onPressed: _scrollToComments,
-            ),
-          // 宽屏布局方向切换：左右（主帖 | 评论）↔ 上下（主帖 / 评论）
-          // 仅本页临时生效，不改设置项
-          if (isWide)
-            IconButton(
-              icon: Icon(
-                wideVertical ? Icons.swap_horiz : Icons.swap_vert,
-                size: 20,
-              ),
-              tooltip: wideVertical ? '切换为左右布局' : '切换为上下布局',
-              onPressed: () => _toggleWideLayout(wideVertical),
-            ),
-          // 全局禁用样式 toggle（刷新按钮左侧）。
-          // 激活态用 primary（切换生效），不用 error（非错误语义）
-          IconButton(
-            icon: Text(
-              _globalDisableStyle ? 'T̶' : 'T',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: _globalDisableStyle ? cs.primary : cs.onSurfaceVariant,
-              ),
-            ),
-            tooltip: _globalDisableStyle ? '恢复样式渲染（全局）' : '全局禁用样式',
-            onPressed: () =>
-                setState(() => _globalDisableStyle = !_globalDisableStyle),
-          ),
-          PageActions(
-            url: _threadUrl,
-            group: ContentPageGroup.thread,
-            onRefresh: _isCacheMode ? _loadCacheInitial : () => _loadInitial(),
-            loading: _loading,
-            copyLabel: '复制帖子链接',
-            actions: [
-              if (_isCacheMode) ...[
-                ActionSpec(
-                  id: 'switch_version',
-                  label: '切换版本',
-                  icon: Icons.layers_outlined,
-                  onTap: (_) => _switchCachedVersion(),
-                ),
-                ActionSpec(
-                  id: 'reload_latest',
-                  label: '重新加载最新',
-                  icon: Icons.refresh_rounded,
-                  onTap: (_) => _reloadLatestFromCache(),
-                ),
-              ] else ...[
-                ActionSpec(
-                  id: 'read_later',
-                  label: '稍后再看',
-                  icon: Icons.bookmark_add_outlined,
-                  labelBuilder: (_) =>
-                      inReadLater ? '移出稍后再看' : '稍后再看',
-                  iconBuilder: (_) => inReadLater
-                      ? Icons.bookmark_added_outlined
-                      : Icons.bookmark_add_outlined,
-                  enabled: (_) => _data != null,
-                  onTap: (_) => _toggleReadLater(),
-                ),
-                ActionSpec(
-                  id: 'view_cache',
-                  label: '查看历史缓存',
-                  icon: Icons.history,
-                  onTap: (_) => _handleViewCached(),
-                ),
-                ActionSpec(
-                  id: 'save_offline',
-                  label: '保存离线副本',
-                  icon: Icons.download_outlined,
-                  enabled: (_) => _data?.mainPost != null,
-                  onTap: (_) => _handleSaveOffline(),
-                ),
-                ActionSpec(
-                  id: 'codec_tool',
-                  label: '编解码工具',
-                  icon: Icons.code,
-                  onTap: (ctx) => ctx.push('/tools/codec'),
-                ),
-                if (tidNum != null) ...[
-                  ActionSpec(
-                    id: 'prev_thread',
-                    label: '上一篇',
-                    icon: Icons.chevron_left,
-                    enabled: (_) => tidNum > 1,
-                    onTap: (_) {
-                      if (tidNum > 1) {
-                        GoRouter.of(context).replace('/thread/${tidNum - 1}');
-                      }
-                    },
-                  ),
-                  ActionSpec(
-                    id: 'next_thread',
-                    label: '下一篇',
-                    icon: Icons.chevron_right,
-                    onTap: (_) =>
-                        GoRouter.of(context).replace('/thread/${tidNum + 1}'),
-                  ),
-                ],
-              ],
-            ],
-          ),
-        ],
+        actions: _buildAppBarActions(
+          isWide: isWide,
+          wideVertical: wideVertical,
+          isVertical: isVertical,
+          inReadLater: inReadLater,
+          tidNum: tidNum,
+        ),
       ),
       // 迷你编辑器 / 回复栏放在 body 的 Column 内（而非 bottomNavigationBar）：
       // Scaffold 的 bottomNavigationBar 不随键盘 viewInsets 上移，会被虚拟键盘遮挡；

@@ -13,7 +13,7 @@ import 'dart:convert';
 ///   "authorUid": "456",
 ///   "time": "2024-01-01 12:00",
 ///   "page": 1,
-///   "url": "https://bbs.binmt.cc/forum.php?mod=viewthread&tid=123"
+///   "url": "https://bbs.binmt.cc/thread-123-1-1.html"
 /// }
 /// ```
 ///

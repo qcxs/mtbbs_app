@@ -85,8 +85,11 @@ mixin PagedListStateMixin<T extends StatefulWidget> on State<T> {
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
         pageNumber = result['currentPage'] as int? ?? targetPage;
-        totalPages = result['totalPages'] as int? ?? 1;
-        hasMore = pageNumber < totalPages;
+        totalPages = result['totalPages'] as int? ?? 0;
+        // totalPages 可能为 0（服务器没给总页数）：以 hasMore 为准
+        hasMore =
+            result['hasMore'] as bool? ??
+            (totalPages > 0 && pageNumber < totalPages);
         isLoading = false;
       });
       onItemsReplaced();
@@ -119,7 +122,9 @@ mixin PagedListStateMixin<T extends StatefulWidget> on State<T> {
         );
         pageNumber = result['currentPage'] as int? ?? next;
         totalPages = result['totalPages'] as int? ?? totalPages;
-        hasMore = pageNumber < totalPages;
+        hasMore =
+            result['hasMore'] as bool? ??
+            (totalPages > 0 && pageNumber < totalPages);
         isLoadingMore = false;
       });
       onItemsAppended(start);

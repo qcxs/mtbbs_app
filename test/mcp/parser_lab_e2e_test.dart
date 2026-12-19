@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mtbbs/api/helpers.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/parser/rules/parser_capture.dart';
-import 'package:mtbbs/core/parser/rules/parser_rule.dart';
 import 'package:mtbbs/core/parser/rules/parser_rule_store.dart';
 import 'package:mtbbs/mcp/tools/mcp_tool_definition.dart';
 import 'package:mtbbs/mcp/tools/mcp_tools_parser.dart';

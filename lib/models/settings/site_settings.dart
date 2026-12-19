@@ -1,4 +1,5 @@
 import 'package:mtbbs/config/site_config.dart';
+import 'package:mtbbs/config/site_profile.dart';
 import 'package:mtbbs/core/app/runtime/default_config.dart';
 import 'package:mtbbs/models/managed_item.dart';
 
@@ -30,7 +31,7 @@ class SiteSettings {
     host: host,
     network: SiteNetworkSettings.defaults(),
     pages: SitePageGateSettings.defaultsFor(host),
-    content: SiteContentSettings.defaults(),
+    content: SiteContentSettings.defaultsFor(host),
     identity: SiteIdentitySettings.defaults(),
     shortcutLinks: DefaultConfig.instance.shortcutLinksFor(host),
   );
@@ -79,7 +80,7 @@ class SiteSettings {
       host: host,
       network: SiteNetworkSettings.fromMap(sub('network')),
       pages: SitePageGateSettings.fromMap(sub('pages'), defaults: d.pages),
-      content: SiteContentSettings.fromMap(sub('content')),
+      content: SiteContentSettings.fromMap(sub('content'), defaults: d.content),
       identity: SiteIdentitySettings.fromMap(sub('identity')),
       creditFormula: map['creditFormula']?.toString() ?? d.creditFormula,
       shortcutLinks: links is List
@@ -216,32 +217,57 @@ class SiteContentSettings {
   /// 个人空间页数据源：'' 跟随浏览模式 / mobile / desktop
   final String spaceSource;
 
+  /// 复制 / 分享的帖子链接是否用伪静态 `thread-{tid}-{page}-1.html`。
+  ///
+  /// 默认值按站点画像：内置站点（MT / 52pojie）开启，第三方论坛关闭
+  /// （伪静态依赖服务端 rewrite，不是所有 Discuz 都开了）。
+  final bool prettyThreadLinks;
+
   const SiteContentSettings({
     required this.postMaxLength,
     required this.spaceSource,
+    required this.prettyThreadLinks,
   });
 
   factory SiteContentSettings.defaults() => const SiteContentSettings(
     postMaxLength: kDefaultPostMaxLength,
     spaceSource: '',
+    prettyThreadLinks: false,
   );
 
-  SiteContentSettings copyWith({int? postMaxLength, String? spaceSource}) =>
-      SiteContentSettings(
-        postMaxLength: postMaxLength ?? this.postMaxLength,
-        spaceSource: spaceSource ?? this.spaceSource,
-      );
+  /// 按站点画像取默认值（内置站点默认开启伪静态，第三方默认关闭）
+  factory SiteContentSettings.defaultsFor(String host) => SiteContentSettings(
+    postMaxLength: kDefaultPostMaxLength,
+    spaceSource: '',
+    prettyThreadLinks: SiteProfiles.prettyThreadLinksFor(host),
+  );
+
+  SiteContentSettings copyWith({
+    int? postMaxLength,
+    String? spaceSource,
+    bool? prettyThreadLinks,
+  }) => SiteContentSettings(
+    postMaxLength: postMaxLength ?? this.postMaxLength,
+    spaceSource: spaceSource ?? this.spaceSource,
+    prettyThreadLinks: prettyThreadLinks ?? this.prettyThreadLinks,
+  );
 
   Map<String, dynamic> toMap() => {
     'postMaxLength': postMaxLength,
     'spaceSource': spaceSource,
+    'prettyThreadLinks': prettyThreadLinks,
   };
 
-  factory SiteContentSettings.fromMap(Map<String, dynamic> map) {
-    final d = SiteContentSettings.defaults();
+  factory SiteContentSettings.fromMap(
+    Map<String, dynamic> map, {
+    SiteContentSettings? defaults,
+  }) {
+    final d = defaults ?? SiteContentSettings.defaults();
     return SiteContentSettings(
       postMaxLength: (map['postMaxLength'] as num?)?.toInt() ?? d.postMaxLength,
       spaceSource: map['spaceSource']?.toString() ?? d.spaceSource,
+      prettyThreadLinks:
+          map['prettyThreadLinks'] as bool? ?? d.prettyThreadLinks,
     );
   }
 }

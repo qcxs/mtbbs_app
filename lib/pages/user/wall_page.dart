@@ -21,6 +21,8 @@ import 'package:mtbbs/widgets/layout/page_error_widget.dart';
 import 'package:mtbbs/widgets/layout/pagination_bar.dart';
 import 'package:mtbbs/widgets/layout/state_views.dart';
 
+part 'wall_page_comment.dart';
+
 /// 用户留言板页面
 ///
 /// 路径：`/user/:uid/wall`（`uid == 'self'` 或空 = 当前登录用户）。
@@ -60,7 +62,10 @@ class _WallPageState extends State<WallPage> {
   String _formhash = '';
   bool _canPost = false;
   int _page = 1;
-  int _totalPages = 1;
+
+  /// 0 = 服务器未提供总页数
+  int _totalPages = 0;
+  bool _hasMore = true;
   bool _loading = false;
   bool _busy = false;
   String? _error;
@@ -123,7 +128,8 @@ class _WallPageState extends State<WallPage> {
         _formhash = result['formhash'] as String? ?? '';
         _canPost = result['canPost'] == true;
         _page = (result['currentPage'] as num?)?.toInt() ?? page;
-        _totalPages = (result['totalPages'] as num?)?.toInt() ?? 1;
+        _totalPages = (result['totalPages'] as num?)?.toInt() ?? 0;
+        _hasMore = result['hasMore'] as bool? ?? _totalPages > 1;
         _error = null;
         _loading = false;
       });
@@ -351,10 +357,13 @@ class _WallPageState extends State<WallPage> {
       body: Column(
         children: [
           Expanded(child: _buildBody()),
-          if (_totalPages > 1 && !_loading && _error == null)
+          if ((_totalPages > 1 || _hasMore || _page > 1) &&
+              !_loading &&
+              _error == null)
             BottomPaginationBar(
               page: _page,
               totalPages: _totalPages,
+              hasMore: _hasMore,
               onGoToPage: _goToPage,
             ),
           if (_canPost) _buildMiniEditor(),
@@ -395,97 +404,6 @@ class _WallPageState extends State<WallPage> {
     );
   }
 
-  Widget _buildComment(WallComment c) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          UserAvatar(uid: c.authorUid, nickname: c.authorName, radius: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        c.authorName,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      c.time,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-                if (c.hasQuote) ...[const SizedBox(height: 4), _buildQuote(c)],
-                const SizedBox(height: 4),
-                PostHtmlWidget(bbcode: c.message, fontSize: 14),
-                _buildActions(c),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuote(WallComment c) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(6),
-        border: Border(left: BorderSide(color: cs.outlineVariant, width: 3)),
-      ),
-      child: Text(
-        '${c.quotedUser}: ${c.quotedText}',
-        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
-  }
-
-  /// 操作行：按解析出的权限展示编辑 / 删除 / 回复
-  Widget _buildActions(WallComment c) {
-    if (!c.canEdit && !c.canDelete && !c.canReply) {
-      return const SizedBox.shrink();
-    }
-    return Row(
-      children: [
-        if (c.canEdit) _action('编辑', () => _editComment(c)),
-        if (c.canDelete) _action('删除', () => _deleteComment(c)),
-        if (c.canReply) _action('回复', () => _replyComment(c)),
-      ],
-    );
-  }
-
-  Widget _action(String label, VoidCallback onTap) {
-    return TextButton(
-      onPressed: _busy ? null : onTap,
-      style: TextButton.styleFrom(
-        minimumSize: const Size(0, 32),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      child: Text(label, style: const TextStyle(fontSize: 12)),
-    );
-  }
 }
 
 /// 留言板底部弹出式迷你编辑器（编辑 / 回复复用同一个编辑器表面）

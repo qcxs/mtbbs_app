@@ -121,8 +121,15 @@ String sanitizeText(String? text) {
 /// ```
 ///
 /// 返回 `{currentPage: int, totalPages: int}`。
-/// 如果没有分页控件，返回 `{currentPage: 1, totalPages: 1}`。
-Map<String, int> extractPagination(dom.Document doc) {
+///
+/// **`totalPages = 0` 表示"未知"**（[honestUnknown] 为 true 时）：
+/// 页面只有「上一页/下一页」链接、没有「共 N 页」标记时，不要猜 1——
+/// 调用方会误以为"真的只有一页"。默认（false）保持旧行为（未知按 1），
+/// 供帖子详情等"单页也必须能 clamp"的场景使用。
+Map<String, int> extractPagination(
+  dom.Document doc, {
+  bool honestUnknown = false,
+}) {
   // 优先尝试下拉框分页
   final select = doc.querySelector('.comiis_page select#dumppage');
   if (select != null) {
@@ -156,28 +163,90 @@ Map<String, int> extractPagination(dom.Document doc) {
     final currentPage = int.tryParse(strong?.text.trim() ?? '') ?? 1;
 
     // 总页数：<span title="共 N 页"> 或 label 文本 "/ N 页"
-    int totalPages = 1;
+    int totalPages = 0;
     final span = pgDiv.querySelector('span[title]');
     if (span != null) {
       final m = RegExp(
         r'共\s*(\d+)\s*页',
       ).firstMatch(span.attributes['title'] ?? '');
-      if (m != null) totalPages = int.tryParse(m.group(1)!) ?? 1;
+      if (m != null) totalPages = int.tryParse(m.group(1)!) ?? 0;
     }
-    if (totalPages <= 1) {
+    if (totalPages <= 0) {
       // 兜底：从 label 文本提取 "/ N 页"
       final label = pgDiv.querySelector('label');
       if (label != null) {
         final m = RegExp(r'/\s*(\d+)\s*页').firstMatch(label.text);
-        if (m != null) totalPages = int.tryParse(m.group(1)!) ?? 1;
+        if (m != null) totalPages = int.tryParse(m.group(1)!) ?? 0;
+      }
+    }
+    if (totalPages <= 0) {
+      // 再兜底：分页栏里的数字页码（Discuz 会把末页渲染成数字链接）
+      for (final a in pgDiv.querySelectorAll('a')) {
+        final text = a.text.trim();
+        if (!RegExp(r'^\d{1,4}$').hasMatch(text)) continue;
+        final n = int.tryParse(text) ?? 0;
+        if (n > totalPages) totalPages = n;
       }
     }
 
-    return {'currentPage': currentPage, 'totalPages': totalPages};
+    if (totalPages > 0) {
+      return {'currentPage': currentPage, 'totalPages': totalPages};
+    }
+    if (!honestUnknown) {
+      return {'currentPage': currentPage, 'totalPages': 1};
+    }
+    // 只有「下一页」链接而没有总页数：末页没有下一页 → 当前页就是总页数
+    return {
+      'currentPage': currentPage,
+      'totalPages': hasNextPage(doc) ? 0 : currentPage,
+    };
   }
 
   // 兜底：从 <a> 分页链接提取（thread-161119-2-1.html 格式或 ?page=N 格式）
-  return extractPaginationFromLinks(doc);
+  return extractPaginationFromLinks(doc, honestUnknown: honestUnknown);
+}
+
+/// 是否存在真正的「下一页」链接（链接式分页的唯一可靠信号）。
+///
+/// 个人空间帖子列表（我的帖子 / 最近回复）只渲染「上一页 / 下一页」，
+/// **没有「共 N 页」标记**，所以 `extractPagination` 拿不到总页数；
+/// 这时 `honestUnknown` 会返回 0（未知），由 `hasMore` 判断是否继续翻页。
+/// 抓取端据此判断是否继续翻页：
+/// - 「下一页」必须是带 `<a>` 的链接，且目标页 > 当前页（末页通常是 `<span>`）；
+/// - 同时兼容 `?page=N` 与伪静态 `thread-TID-PAGE-1.html`。
+bool hasNextPage(dom.Document doc) {
+  // 克米下拉框分页：最后一项 > 当前选中项
+  final select = doc.querySelector('.comiis_page select#dumppage');
+  if (select != null) {
+    final options = select.querySelectorAll('option');
+    if (options.length > 1) {
+      var current = 1;
+      var last = 1;
+      for (final o in options) {
+        final v = int.tryParse(o.attributes['value'] ?? '') ?? 1;
+        if (v > last) last = v;
+        if (o.attributes['selected'] != null) current = v;
+      }
+      return last > current;
+    }
+  }
+
+  for (final a in doc.querySelectorAll(
+    'a.nxt, a[href*="page="], a[href*="thread-"]',
+  )) {
+    final text = a.text.trim();
+    final isNext =
+        a.classes.contains('nxt') ||
+        text.contains('下一页') ||
+        (text.contains('下页') && !text.contains('上页'));
+    if (!isNext) continue;
+    final href = a.attributes['href'] ?? '';
+    final m1 = RegExp(r'[?&]page=(\d+)').firstMatch(href);
+    if (m1 != null && (int.tryParse(m1.group(1)!) ?? 0) > 0) return true;
+    final m2 = RegExp(r'thread-\d+-(\d+)-\d+\.html').firstMatch(href);
+    if (m2 != null && (int.tryParse(m2.group(1)!) ?? 0) > 1) return true;
+  }
+  return false;
 }
 
 /// 从 `<a>` 分页链接中提取分页信息
@@ -196,8 +265,12 @@ Map<String, int> extractPagination(dom.Document doc) {
 /// （如 `...?tid=174230&page=2`），若把这类链接也算进分页，单页帖子会被
 /// 误判成多页（见下方 [_isInsidePostContent]）。
 ///
-/// 返回 `{currentPage: int, totalPages: int}`。
-Map<String, int> extractPaginationFromLinks(dom.Document doc) {
+/// 返回 `{currentPage: int, totalPages: int}`；[honestUnknown] 为 true 且
+/// 只有「下一页」链接、没有数字页码时，`totalPages = 0`（未知）。
+Map<String, int> extractPaginationFromLinks(
+  dom.Document doc, {
+  bool honestUnknown = false,
+}) {
   const defaults = <String, int>{'currentPage': 1, 'totalPages': 1};
 
   // 收集所有分页链接（?page=N 或 thread-TID-PAGE-1.html）
@@ -207,6 +280,7 @@ Map<String, int> extractPaginationFromLinks(dom.Document doc) {
   if (pageLinks.isEmpty) return defaults;
 
   int maxPage = 0;
+  int numberedMax = 0; // 分页栏里显式渲染出来的最大数字页码
   int? prevPage; // "上一页" 指向的页码
   int? nextPage; // "下一页" 指向的页码
 
@@ -227,6 +301,10 @@ Map<String, int> extractPaginationFromLinks(dom.Document doc) {
     }
     if (p == null || p <= 0) continue;
     if (p > maxPage) maxPage = p;
+    if (RegExp(r'^\d{1,4}$').hasMatch(text)) {
+      final n = int.tryParse(text) ?? 0;
+      if (n > numberedMax) numberedMax = n;
+    }
     if (text == '上一页' || text.contains('上页')) prevPage = p;
     if (text == '下一页' || text.contains('下页')) nextPage = p;
   }
@@ -240,6 +318,17 @@ Map<String, int> extractPaginationFromLinks(dom.Document doc) {
     currentPage = maxPage;
   } else {
     currentPage = 1;
+  }
+
+  if (honestUnknown) {
+    // 显式数字页码（Discuz 会渲染到末页）才可信；只有上一页/下一页 → 未知
+    if (numberedMax >= currentPage) {
+      return {'currentPage': currentPage, 'totalPages': numberedMax};
+    }
+    if (hasNextPage(doc)) {
+      return {'currentPage': currentPage, 'totalPages': 0};
+    }
+    return {'currentPage': currentPage, 'totalPages': currentPage};
   }
 
   // totalPages: 如果当前页 < maxPage 则取 maxPage，否则当前页就是最大页

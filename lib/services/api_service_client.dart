@@ -4,6 +4,25 @@ part of 'api_service.dart';
 const String _browserAccept =
     'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 
+/// 用户请求在途计数的自增令牌（见 `RequestActivity`）。
+///
+/// 用令牌而不是布尔标记：拦截页恢复会重放请求（同一个 RequestOptions），
+/// 布尔标记会让"原请求 + 重放"少减一次。令牌在结束时移除，重放时重新分配。
+int _activitySeq = 0;
+
+void _beginUserActivity(RequestOptions options) {
+  if (inBackgroundRequest()) return;
+  if (options.extra['_activityId'] != null) return;
+  options.extra['_activityId'] = ++_activitySeq;
+  RequestActivity.instance.beginUserRequest();
+}
+
+void _endUserActivity(RequestOptions options) {
+  final id = options.extra.remove('_activityId');
+  if (id != null) RequestActivity.instance.endUserRequest();
+}
+
+
 /// 表单请求体按站点字符集编码（仅 GBK 站点需要）。
 ///
 /// Dio 对 `Map` 形式的 data 固定按 UTF-8 编码，而 Discuz 按**站点字符集**
@@ -96,6 +115,8 @@ extension on ApiService {
       InterceptorsWrapper(
         onRequest: (options, handler) {
           options.extra['_start'] = DateTime.now().millisecondsSinceEpoch;
+          // 用户活跃度：后台同步发出的请求不计入（否则空闲闸门会自我抑制）
+          _beginUserActivity(options);
           // 表单请求体按**站点字符集**编码：Dio 对 Map data 固定 UTF-8，
           // GBK 站点（52pojie）会把中文 POST 字段读成乱码（评论/发帖正文）。
           // 放在日志之前，日志看到的仍是原始字段。
@@ -160,6 +181,8 @@ extension on ApiService {
             baseUrl: liveBaseUrl,
             isGlobal: isGlobal,
           )) {
+            // 原请求到此结束；重放会重新登记一次在途计数
+            _endUserActivity(response.requestOptions);
             try {
               handler.resolve(await d.fetch(response.requestOptions));
               return;
@@ -167,9 +190,11 @@ extension on ApiService {
               AppLogger.w('DIO', '$path 拦截页重放失败: $e');
             }
           }
+          _endUserActivity(response.requestOptions);
           handler.next(response);
         },
         onError: (error, handler) {
+          _endUserActivity(error.requestOptions);
           final path = error.requestOptions.path;
           if (error.response != null) {
             final status = error.response!.statusCode ?? 0;

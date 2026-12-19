@@ -106,6 +106,8 @@ extension SettingsPersistence on SettingsProvider {
       ThreadCacheService.minMaxKB,
       ThreadCacheService.maxMaxKB,
     );
+    _socialSyncEnabled = a.storage.socialSyncEnabled;
+    _socialSearchInSearchPage = a.storage.socialSearchInSearchPage;
 
     _noticeBadgeMode = NoticeBadgeMode
         .values[a.notice.badgeMode.clamp(0, NoticeBadgeMode.values.length - 1)];
@@ -181,6 +183,8 @@ extension SettingsPersistence on SettingsProvider {
       threadCacheEnabled: _threadCacheEnabled,
       threadCacheMaxVersions: _threadCacheMaxVersions,
       threadCacheMaxKB: _threadCacheMaxKB,
+      socialSyncEnabled: _socialSyncEnabled,
+      socialSearchInSearchPage: _socialSearchInSearchPage,
     ),
     notice: NoticeSettings(
       badgeMode: _noticeBadgeMode.index,
@@ -255,6 +259,12 @@ extension SettingsPersistence on SettingsProvider {
 
   Future<void> setSpaceSource(String value) => _updateCurrentSite(
     (s) => s.copyWith(content: s.content.copyWith(spaceSource: value)),
+  );
+
+  Future<void> setPrettyThreadLinks(bool enabled) => _updateCurrentSite(
+    (s) => s.copyWith(
+      content: s.content.copyWith(prettyThreadLinks: enabled),
+    ),
   );
 
   Future<void> setPostMaxLength(int value) => _updateCurrentSite(
@@ -393,6 +403,20 @@ extension SettingsPersistence on SettingsProvider {
     ThreadCacheService.instance.configure(
       maxBytesPerThread: _threadCacheMaxKB * 1024,
     );
+    _notify();
+  }
+
+  /// 本地资料库后台补全开关（默认关闭）
+  Future<void> setSocialSyncEnabled(bool enabled) async {
+    _socialSyncEnabled = enabled;
+    await _persistApp();
+    _notify();
+  }
+
+  /// 搜索页是否顺带搜本地资料库（默认开启）
+  Future<void> setSocialSearchInSearchPage(bool enabled) async {
+    _socialSearchInSearchPage = enabled;
+    await _persistApp();
     _notify();
   }
 

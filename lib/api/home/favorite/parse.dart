@@ -1,8 +1,6 @@
 import 'package:html/parser.dart' as htmlParser;
+import 'package:mtbbs/api/helpers.dart';
 import 'package:mtbbs/core/utils/logger.dart';
-
-/// 分页链接里的页码（顶层常量：避免每个链接都重新编译）
-final _rePageParam = RegExp(r'page=(\d+)');
 
 /// 收藏列表 HTML 解析
 ///
@@ -62,30 +60,12 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
       }
     }
 
-    // 分页信息：检查是否还有下一页
-    bool hasMore = false;
-    final pg = doc.querySelector('.pg');
-    if (pg != null) {
-      final links = pg.querySelectorAll('a');
-      int maxPage = 1;
-      for (final link in links) {
-        final href = link.attributes['href'] ?? '';
-        final pageMatch = _rePageParam.firstMatch(href);
-        if (pageMatch != null) {
-          final p = int.tryParse(pageMatch.group(1)!) ?? 1;
-          if (p > maxPage) maxPage = p;
-        }
-      }
-      final strong = pg.querySelector('strong');
-      final currentPage = int.tryParse(strong?.text.trim() ?? '') ?? 1;
-      hasMore = maxPage > currentPage;
-    }
-
+    // 分页信息：与其它列表统一（totalPages=0 表示未知，hasMore 才可靠）
     return {
       'success': true,
       'items': items,
       'count': items.length,
-      'hasMore': hasMore,
+      ...pagedFields(doc),
       '_health': {
         'parser': 'favorite',
         // 容器在、条目为空 = 结构可能变了（区别于"确实没有收藏"）

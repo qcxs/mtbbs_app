@@ -95,7 +95,6 @@ const Map<String, ActionMeta> kActionMeta = {
     stateHint: '提交中禁用',
   ),
   'editor_save': ActionMeta(icon: Icons.save_outlined, canInline: true),
-  'editor_history': ActionMeta(icon: Icons.history),
   'editor_markdown': ActionMeta(icon: Icons.article_outlined),
   'editor_toolbar': ActionMeta(icon: Icons.tune),
   'editor_info': ActionMeta(icon: Icons.info_outline, canInline: true),

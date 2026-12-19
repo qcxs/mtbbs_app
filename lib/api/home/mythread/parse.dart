@@ -1,4 +1,5 @@
 import 'package:html/parser.dart' as htmlParser;
+import 'package:mtbbs/api/helpers.dart' show pagedFields;
 import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/core/parser/thread_parser.dart';
 
@@ -22,6 +23,9 @@ Map<String, dynamic> parseResponse(String body, int statusCode) {
       'success': true,
       'threads': threads.map((t) => t.toJson()).toList(),
       'count': threads.length,
+      // 分页交给统一实现（.pg / 克米下拉框）：本地资料库靠 totalPages 判断
+      // 「我的帖子」是否已抓完，页面跳页弹窗也用它显示总页数。
+      ...pagedFields(doc),
       '_health': {
         'parser': info.parser,
         'missing': (threads.isEmpty && hasShell)

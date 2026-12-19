@@ -155,9 +155,11 @@ Map<String, dynamic> parseLogResponse(String body, int statusCode) {
   }
 
   final pg = pagedFields(doc);
+  final totalPages = pg['totalPages'] as int? ?? 0;
   AppLogger.i(
     'PARSE',
-    '积分记录 第 ${pg['currentPage']}/${pg['totalPages']} 页，共 ${items.length} 条',
+    '积分记录 第 ${pg['currentPage']}${totalPages > 0 ? '/$totalPages' : ''} 页，'
+    '共 ${items.length} 条',
   );
 
   return {

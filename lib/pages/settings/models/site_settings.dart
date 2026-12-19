@@ -54,6 +54,15 @@ List<SettingsModel> siteSettings() => [
     value: (s) => s.interstitialAutoVerify,
     onChanged: (ctx, s, v) => s.setInterstitialAutoVerify(v),
   ),
+  SwitchSetting(
+    title: '伪静态帖子链接',
+    subtitle:
+        '复制 / 分享 / 二维码用 thread-123-1-1.html 形式；'
+        'MT、吾爱破解默认开启。第三方论坛需服务端支持改写，默认关闭',
+    icon: Icons.tag,
+    value: (s) => s.prettyThreadLinks,
+    onChanged: (ctx, s, v) => s.setPrettyThreadLinks(v),
+  ),
   NormalSetting(
     title: '版块管理',
     icon: Icons.forum,

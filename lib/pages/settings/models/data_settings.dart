@@ -22,6 +22,12 @@ List<SettingsModel> dataSettings() => [
     onTap: (ctx, s) => ctx.push('/settings/cache/threads'),
   ),
   NormalSetting(
+    title: '本地资料库',
+    subtitle: '关注/粉丝/好友/收藏的本地搜索；后台补全默认关闭',
+    icon: Icons.manage_search,
+    onTap: (ctx, s) => ctx.push('/social'),
+  ),
+  NormalSetting(
     title: 'MT 图床管理',
     subtitle: '查看和管理 MT 图床图片',
     icon: Icons.photo_library,
