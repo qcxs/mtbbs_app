@@ -406,7 +406,7 @@ extension SettingsPersistence on SettingsProvider {
     _notify();
   }
 
-  /// 本地资料库后台补全开关（默认关闭）
+  /// 本地资料库后台补全开关（默认开启）
   Future<void> setSocialSyncEnabled(bool enabled) async {
     _socialSyncEnabled = enabled;
     await _persistApp();

@@ -14,6 +14,7 @@ import 'package:mtbbs/services/social_library_service.dart';
 import 'package:mtbbs/widgets/common/account_header.dart';
 import 'package:mtbbs/widgets/common/filter_search_field.dart';
 import 'package:mtbbs/widgets/common/page_actions.dart';
+import 'package:mtbbs/widgets/common/social_relation_chips.dart';
 import 'package:mtbbs/widgets/common/read_later_page_action.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:mtbbs/widgets/layout/page_error_widget.dart';
@@ -336,6 +337,17 @@ class _FollowPageState extends State<FollowPage> {
                         fontWeight: FontWeight.w500,
                       ),
                       overflow: TextOverflow.ellipsis,
+                    ),
+                    // 本地资料库的其它关系：本页已有的列表不再重复标注
+                    // （widget.type 是 URL 侧的 wire 值，不是 SocialListType）
+                    SocialRelationChips(
+                      uid: uid,
+                      viewerUid: context.read<AuthProvider>().uid,
+                      host: SiteStore.instance.host,
+                      showFollowing:
+                          widget.type != SocialListType.following.wire,
+                      showFollower:
+                          widget.type != SocialListType.follower.wire,
                     ),
                     if (subtitle.isNotEmpty) ...[
                       const SizedBox(height: 2),

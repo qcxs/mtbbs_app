@@ -8,8 +8,8 @@ void main() {
   test('搜索页本地资料库开关：默认开启、可往返、旧文档缺字段按默认', () {
     final d = StorageSettings.defaults();
     expect(d.socialSearchInSearchPage, isTrue);
-    // 后台补全仍然默认关闭（会发请求），只有"搜索页顺带搜本地"默认开（纯本地）
-    expect(d.socialSyncEnabled, isFalse);
+    // 后台补全与搜索页顺带搜本地都默认开启（用户可在设置里关闭）
+    expect(d.socialSyncEnabled, isTrue);
 
     final round = StorageSettings.fromMap(
       (jsonDecode(jsonEncode(d.toMap())) as Map).cast<String, dynamic>(),
@@ -21,5 +21,6 @@ void main() {
 
     // 老版本没这个键：升级后按默认开启，不需要迁移
     expect(StorageSettings.fromMap(const {}).socialSearchInSearchPage, isTrue);
+    expect(StorageSettings.fromMap(const {}).socialSyncEnabled, isTrue);
   });
 }

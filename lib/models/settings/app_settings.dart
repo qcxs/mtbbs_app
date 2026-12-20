@@ -261,7 +261,7 @@ class StorageSettings {
   final int threadCacheMaxVersions;
   final int threadCacheMaxKB;
 
-  /// 本地资料库（关注/粉丝/好友/收藏）后台补全开关，默认关闭
+  /// 本地资料库（关注/粉丝/好友/收藏）后台补全开关，默认开启
   final bool socialSyncEnabled;
 
   /// 搜索页是否顺带搜本地资料库（关注/粉丝/好友/收藏/我的帖子），默认开启
@@ -292,7 +292,7 @@ class StorageSettings {
       threadCacheEnabled: true,
       threadCacheMaxVersions: 3,
       threadCacheMaxKB: thread.maxBytesPerThread ~/ 1024,
-      socialSyncEnabled: false,
+      socialSyncEnabled: true,
       socialSearchInSearchPage: true,
     );
   }

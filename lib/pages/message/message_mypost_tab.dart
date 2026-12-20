@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mtbbs/api/home/mypost/export.dart' as mypost_api;
 import 'package:mtbbs/config/notice_config.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
+import 'package:mtbbs/core/app/site/viewer_uid.dart';
 import 'package:mtbbs/core/utils/url/url_router.dart';
 import 'package:mtbbs/core/utils/url/url_util.dart';
 import 'package:mtbbs/models/post_preview.dart';
@@ -11,6 +13,7 @@ import 'package:mtbbs/pages/message/paged_list_state.dart';
 import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/services/api_service.dart';
 import 'package:mtbbs/widgets/bbcode/post_html_widget.dart';
+import 'package:mtbbs/widgets/common/social_relation_chips.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:mtbbs/widgets/layout/state_views.dart';
 import 'package:mtbbs/widgets/thread/post_source_sheet.dart';
@@ -144,6 +147,8 @@ class _MypostTabState extends State<MypostTab>
                 Expanded(
                   child: Text(
                     username,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -194,10 +199,16 @@ class _MypostTabState extends State<MypostTab>
                       .autoDetectUrls,
                 ),
               ),
-            // 操作按钮行
+            // 操作按钮行：左侧放关系徽章，右侧操作按钮
             Row(
-              mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                Expanded(
+                  child: SocialRelationChips(
+                    uid: uid,
+                    viewerUid: currentViewerUid(context),
+                    host: SiteStore.instance.host,
+                  ),
+                ),
                 // 查看按钮
                 if (viewUrl.isNotEmpty)
                   _actionBtn(

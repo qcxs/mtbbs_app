@@ -25,6 +25,20 @@ extension on _UserProfilePageState {
 
     // 私信 —— 置于头部右侧空白区（人气/关注/粉丝已并入下方统计瓦片）
     final actions = _headerActions();
+
+    // 本地资料库的关系徽章（只读本机，不发请求）：
+    // - 「关注」让位给右侧的「已关注」按钮，同一信息不出现两个控件；
+    // - 跨站临时会话 / 分享图都不画（前者 viewer 不是本机账号，后者会被导出传播）。
+    final profileUid = (p['uid'] as String?)?.isNotEmpty == true
+        ? p['uid'] as String
+        : (_uidNum != null ? widget.uid : '');
+    final socialViewerUid = context.select<AuthProvider, String>((a) => a.uid);
+    final showRelations =
+        !_sharing &&
+        !_session.temporary &&
+        profileUid.isNotEmpty &&
+        socialViewerUid.isNotEmpty &&
+        socialViewerUid != profileUid;
     final avatar = UserAvatar(
       uid: uid,
       nickname: nickname,
@@ -66,22 +80,42 @@ extension on _UserProfilePageState {
           'UID: $uid',
           style: TextStyle(fontSize: 13, color: _cs.onSurfaceVariant),
         ),
-        if (group.isNotEmpty) ...[
+        if (group.isNotEmpty || showRelations) ...[
           const SizedBox(height: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: levelColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              group,
-              style: const TextStyle(
-                fontSize: 12,
-                color: levelColor,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (group.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: levelColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    group,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: levelColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              if (showRelations)
+                SocialRelationChips(
+                  uid: profileUid,
+                  viewerUid: socialViewerUid,
+                  host: _session.host,
+                  showFollowing: false,
+                  fontSize: 11,
+                  spacing: 4,
+                ),
+            ],
           ),
         ],
       ],

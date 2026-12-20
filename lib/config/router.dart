@@ -194,10 +194,14 @@ GoRouter buildRouter({
             pageBuilder: (_, __) => const NoTransitionPage(child: CodecPage()),
           ),
           // 本地资料库：关注/粉丝/好友/收藏的本地搜索与后台补全
+          // `?q=关键词`：从搜索页「资料库搜索」带词进来（自动填充并搜索）
           GoRoute(
             path: '/social',
-            pageBuilder: (_, __) =>
-                const NoTransitionPage(child: SocialLibraryPage()),
+            pageBuilder: (_, state) => NoTransitionPage(
+              child: SocialLibraryPage(
+                initialQuery: state.uri.queryParameters['q'] ?? '',
+              ),
+            ),
           ),
           // MCP 设置 —— 与设置页「MCP 服务」分组共用同一份声明
           // （`mcpSettings`），供 MCP 快捷弹窗右上角直达

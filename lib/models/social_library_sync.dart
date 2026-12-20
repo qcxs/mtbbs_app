@@ -45,6 +45,7 @@ class SocialSyncState {
     this.refreshAt = 0,
     this.failCount = 0,
     this.backoffUntil = 0,
+    this.forceFull = false,
     this.status = SocialSyncStatus.idle,
   });
 
@@ -73,6 +74,13 @@ class SocialSyncState {
   final int refreshAt;
   final int failCount;
   final int backoffUntil;
+
+  /// 用户手动点了「完整同步」：下次调度直接开一轮全量（从第 1 页抓到末页）。
+  ///
+  /// 不把 `lastCompleteAt` 清零来"暗示"全量——那样在真正跑完前就丢掉了
+  /// 「上次完整同步」时间，若本轮因开关关闭 / 空闲闸门没跑成，界面会永远
+  /// 显示"尚未完成一次完整同步"。标志在开跑时由调度器消耗并清掉。
+  final bool forceFull;
   final SocialSyncStatus status;
 
   bool get isBlocked =>
@@ -96,6 +104,7 @@ class SocialSyncState {
     int? refreshAt,
     int? failCount,
     int? backoffUntil,
+    bool? forceFull,
     SocialSyncStatus? status,
   }) => SocialSyncState(
     host: host,
@@ -114,6 +123,7 @@ class SocialSyncState {
     refreshAt: refreshAt ?? this.refreshAt,
     failCount: failCount ?? this.failCount,
     backoffUntil: backoffUntil ?? this.backoffUntil,
+    forceFull: forceFull ?? this.forceFull,
     status: status ?? this.status,
   );
 
@@ -134,6 +144,7 @@ class SocialSyncState {
     'refreshAt': refreshAt,
     'failCount': failCount,
     'backoffUntil': backoffUntil,
+    'forceFull': forceFull,
     'status': status.name,
   };
 
@@ -165,6 +176,7 @@ class SocialSyncState {
       refreshAt: (map['refreshAt'] as num?)?.toInt() ?? 0,
       failCount: (map['failCount'] as num?)?.toInt() ?? 0,
       backoffUntil: (map['backoffUntil'] as num?)?.toInt() ?? 0,
+      forceFull: map['forceFull'] as bool? ?? false,
       status: SocialSyncStatus.fromWire(map['status']?.toString() ?? ''),
     );
   }

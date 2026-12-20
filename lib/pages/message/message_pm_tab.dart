@@ -3,8 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:mtbbs/api/home/pm/export.dart' as pm_api;
 import 'package:mtbbs/core/app/notice/unread_center.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
+import 'package:mtbbs/core/app/site/viewer_uid.dart';
 import 'package:mtbbs/pages/message/paged_list_state.dart';
 import 'package:mtbbs/services/api_service.dart';
+import 'package:mtbbs/widgets/common/social_relation_chips.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:mtbbs/widgets/layout/state_views.dart';
 
@@ -105,14 +108,18 @@ class _PmTabState extends State<PmTab> with PagedListStateMixin<PmTab> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          username,
-                          style: TextStyle(
-                            fontWeight: unread
-                                ? FontWeight.w600
-                                : FontWeight.normal,
-                            fontSize: 14,
-                            color: cs.onSurface,
+                        Flexible(
+                          child: Text(
+                            username,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: unread
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                              fontSize: 14,
+                              color: cs.onSurface,
+                            ),
                           ),
                         ),
                         if (messageCount.isNotEmpty) ...[
@@ -147,28 +154,38 @@ class _PmTabState extends State<PmTab> with PagedListStateMixin<PmTab> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: GestureDetector(
-                        onTap: () => _openChat(item),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 3,
+                    // 底部行：左侧放关系徽章（不占用用户名行宽度），右侧「回复」
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SocialRelationChips(
+                            uid: uid,
+                            viewerUid: currentViewerUid(context),
+                            host: SiteStore.instance.host,
+                            fontSize: 10,
                           ),
-                          decoration: BoxDecoration(
-                            color: cs.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '回复',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: cs.onSurfaceVariant,
+                        ),
+                        GestureDetector(
+                          onTap: () => _openChat(item),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cs.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '回复',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: cs.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ],
                 ),

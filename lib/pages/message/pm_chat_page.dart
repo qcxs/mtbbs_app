@@ -18,6 +18,7 @@ import 'package:mtbbs/services/api_service.dart';
 import 'package:mtbbs/services/mt_image_hosting.dart';
 import 'package:mtbbs/widgets/bbcode/bbcode_controller.dart';
 import 'package:mtbbs/widgets/common/page_actions.dart';
+import 'package:mtbbs/widgets/common/social_relation_chips.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/widgets/dialog/confirm_dialog.dart';
 import 'package:mtbbs/widgets/editor/mini_editor_bar.dart';
@@ -159,7 +160,20 @@ class _PmChatPageState extends State<PmChatPage> with WidgetsBindingObserver {
         appBar: AppBar(
           title: GestureDetector(
             onTap: () => context.push('/user/${widget.touid}'),
-            child: Text(title, overflow: TextOverflow.ellipsis),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
+                const SizedBox(width: 6),
+                // 对方的本地关系徽章（好友 / 关注 / 粉丝）：只读本机，不发请求
+                SocialRelationChips(
+                  uid: widget.touid,
+                  viewerUid: context.select<AuthProvider, String>((a) => a.uid),
+                  host: SiteStore.instance.host,
+                  fontSize: 9,
+                ),
+              ],
+            ),
           ),
           actions: [
             PageActions(

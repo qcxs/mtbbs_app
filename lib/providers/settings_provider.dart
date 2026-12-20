@@ -115,8 +115,8 @@ class SettingsProvider extends ChangeNotifier {
   int _threadCacheMaxKB =
       DefaultConfig.instance.threadCacheConfig.maxBytesPerThread ~/ 1024;
 
-  /// 本地资料库后台补全开关（默认关闭：开启后才逐页抓取）
-  bool _socialSyncEnabled = false;
+  /// 本地资料库后台补全开关（默认开启：空闲时逐页抓取自己的列表）
+  bool _socialSyncEnabled = true;
 
   /// 搜索页是否顺带搜本地资料库（默认开启：只读本地库，不发请求）
   bool _socialSearchInSearchPage = true;

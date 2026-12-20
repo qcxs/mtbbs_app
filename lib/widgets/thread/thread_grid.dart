@@ -3,9 +3,12 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mtbbs/controllers/thread_list_controller.dart';
 import 'package:mtbbs/core/app/site/site_scope.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
+import 'package:mtbbs/core/app/site/viewer_uid.dart';
 import 'package:mtbbs/core/parser/parse_diagnostics.dart';
 import 'package:mtbbs/models/thread_item.dart';
 import 'package:mtbbs/models/thread_detail.dart';
+import 'package:mtbbs/services/social_library_service.dart';
 import 'package:mtbbs/widgets/common/parse_health_banner.dart';
 import 'package:mtbbs/widgets/thread/thread_card.dart';
 import 'package:mtbbs/widgets/dialog/page_jump_dialog.dart';
@@ -128,11 +131,30 @@ class _ThreadGridState extends State<ThreadGrid>
       return;
     // 新的解析告警 = 新问题，上一次的「忽略」不再适用
     if (!identical(ctrl.parseIssue, _lastIssue)) _issueDismissed = false;
+    // 新的一批数据：顺带把「已关闭」状态补写进本地资料库（只影响已收藏的帖子）
+    if (!identical(ctrl.items, _lastItems)) _recordThreadStatuses(ctrl.items);
     _lastIssue = ctrl.parseIssue;
     _lastItems = ctrl.items;
     _lastPage = ctrl.page;
     _lastState = ctrl.state;
     setState(() {});
+  }
+
+  /// 把列表上的标题状态徽标（回收站 / 关闭 / 已关闭…）写进本地资料库。
+  ///
+  /// 收藏页模板不输出主题状态，这是"已知关闭"的唯一来源（见 docs/30）。
+  /// 零额外请求；任何异常都不影响列表渲染。
+  void _recordThreadStatuses(List<ThreadItem> items) {
+    if (items.isEmpty) return;
+    final viewerUid = currentViewerUid(context);
+    if (viewerUid.isEmpty) return;
+    SocialLibraryService.instance
+        .recordThreadStatuses(
+          host: SiteStore.instance.host,
+          viewerUid: viewerUid,
+          items: items.map((e) => e.toJson()).toList(),
+        )
+        .catchError((Object _) => 0);
   }
 
   /// 页面切换时滚动到顶部

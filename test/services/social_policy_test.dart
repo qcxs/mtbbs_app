@@ -471,6 +471,7 @@ void main() {
         refreshAt: 200,
         failCount: 2,
         backoffUntil: 300,
+        forceFull: true,
         status: SocialSyncStatus.running,
       );
       final back = SocialSyncState.fromMap(
@@ -483,8 +484,19 @@ void main() {
       expect(back.totalPages, 9);
       expect(back.runId, 123);
       expect(back.sawEmptyPage, isTrue);
+      expect(back.forceFull, isTrue);
       expect(back.status, SocialSyncStatus.running);
       expect(back.toMap(), s.toMap());
+    });
+
+    test('forceFull 默认关闭，旧记录缺字段按未强制处理', () {
+      final s = SocialSyncState.fromMap(
+        'h',
+        'uid:1',
+        SocialListType.favorite,
+        {'nextPage': 2},
+      );
+      expect(s.forceFull, isFalse);
     });
 
     test('空记录得到初始状态', () {
@@ -497,6 +509,124 @@ void main() {
       expect(s.nextPage, 1);
       expect(s.status, SocialSyncStatus.idle);
       expect(s.hasMore, isTrue);
+    });
+  });
+
+  group('已关闭帖子的识别与存储', () {
+    test('状态徽标命中关闭词表才算关闭', () {
+      expect(socialThreadClosedFromLabels(const ['已关闭']), isTrue);
+      expect(socialThreadClosedFromLabels(const ['回收站']), isTrue);
+      expect(socialThreadClosedFromLabels(const ['审核中']), isTrue);
+      // 普通徽标（精华 / 置顶）不算关闭
+      expect(socialThreadClosedFromLabels(const ['精华']), isFalse);
+      expect(socialThreadClosedFromLabels(const []), isFalse);
+      expect(socialThreadClosedFromLabels(null), isFalse);
+    });
+
+    test('列表项：threadId 与 statusLabels 的取值', () {
+      final item = {
+        'threadId': 169055,
+        'statusLabels': ['已关闭', '精华'],
+      };
+      expect(socialTidFromItem(item), '169055');
+      expect(socialClosedFromItem(item), isTrue);
+
+      // 无状态字段 = 未关闭（收藏页补全的 tid 不会因缺字段被误标）
+      expect(
+        socialClosedFromItem({'threadId': 2, 'statusLabels': null}),
+        isFalse,
+      );
+      expect(socialClosedFromItem({'threadId': 3}), isFalse);
+    });
+
+    test('收藏条目：closed 参与序列化，且收藏页写入不覆盖已知状态', () {
+      final fav = SocialFavorite(
+        host: 'h',
+        viewer: 'uid:1',
+        tid: '9',
+        title: '旧标题',
+        closed: true,
+        firstSeenAt: 1,
+        lastSeenAt: 1,
+        lastRunId: 0,
+      );
+      final back = SocialFavorite.fromMap(fav.toMap().cast<String, dynamic>());
+      expect(back.closed, isTrue);
+
+      // 收藏页再次写入（不带状态）时保留"已知关闭"
+      final fromPage = SocialFavorite(
+        host: 'h',
+        viewer: 'uid:1',
+        tid: '9',
+        title: '新标题',
+        firstSeenAt: 2,
+        lastSeenAt: 3,
+        lastRunId: 5,
+      );
+      final merged = back.merge(fromPage);
+      expect(merged.closed, isTrue);
+      expect(merged.title, '新标题');
+      expect(merged.lastSeenAt, 3);
+    });
+
+    test('帖子记录：closed 来自列表状态徽标，序列化往返保留', () {
+      final closedItem = {
+        'threadId': 178642,
+        'title': '2026年12月19日签到记录贴',
+        'statusLabels': ['关闭'],
+      };
+      final t = socialThreadFromItem(
+        host: 'h',
+        viewer: 'uid:1',
+        list: SocialListType.myReply,
+        item: closedItem,
+        now: 10,
+        runId: 0,
+      );
+      expect(t, isNotNull);
+      expect(t!.closed, isTrue);
+      final back = SocialThread.fromMap(t.toMap().cast<String, dynamic>());
+      expect(back.closed, isTrue);
+
+      // 后续列表里不再带关闭徽标（帖子重新开放）：合并后以列表为准
+      final reopened = socialThreadFromItem(
+        host: 'h',
+        viewer: 'uid:1',
+        list: SocialListType.myReply,
+        item: {'threadId': 178642, 'title': '2026年12月19日签到记录贴'},
+        now: 20,
+        runId: 1,
+      );
+      expect(reopened, isNotNull);
+      expect(t.merge(reopened!).closed, isFalse);
+    });
+
+    test('搜索结果隐藏已关闭帖子，但自己的主题（我的帖子）除外', () {
+      SocialThread make(SocialListType list, {bool closed = false}) =>
+          SocialThread(
+            host: 'h',
+            viewer: 'uid:1',
+            list: list,
+            tid: '1',
+            closed: closed,
+            firstSeenAt: 1,
+            lastSeenAt: 1,
+            lastRunId: 0,
+          );
+      expect(
+        socialThreadHiddenFromSearch(make(SocialListType.myReply, closed: true)),
+        isTrue,
+      );
+      expect(
+        socialThreadHiddenFromSearch(
+          make(SocialListType.myThread, closed: true),
+        ),
+        isFalse,
+      );
+      expect(
+        socialThreadHiddenFromSearch(make(SocialListType.myReply)),
+        isFalse,
+      );
     });
   });
 }

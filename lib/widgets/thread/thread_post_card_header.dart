@@ -56,6 +56,16 @@ extension on _ThreadPostCardState {
                           ),
                         // 楼主关注入口（仅主帖、非本人、可写场景）
                         if (_showFollowChip) _buildFollowChip(context),
+                        // 本地资料库的关系徽章（好友 / 关注 / 粉丝）：只读本机、不发请求。
+                        // 楼主已有「关注」胶囊时跳过「关注」，避免同一信息两个控件；
+                        // 只读场景（离线缓存 / 跨站临时会话）不画。
+                        if (!widget.readOnly)
+                          SocialRelationChips(
+                            uid: widget.post.uid,
+                            viewerUid: widget.currentUid,
+                            host: SiteStore.instance.host,
+                            showFollowing: !_showFollowChip,
+                          ),
                       ],
                     ),
                   ),
@@ -251,6 +261,15 @@ extension on _ThreadPostCardState {
             );
       if (!mounted) return;
       final success = result['success'] == true;
+      // 取关是权威动作：同步撤销本地资料库里的「关注」关系，避免徽章过期
+      if (success && followed) {
+        SocialLibraryService.instance.removeUserEdge(
+          host: SiteStore.instance.host,
+          viewerUid: widget.currentUid,
+          type: SocialListType.following,
+          target: widget.post.uid,
+        );
+      }
       _setState(() {
         _followBusy = false;
         if (success) _followedOverride = !followed;

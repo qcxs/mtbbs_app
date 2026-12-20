@@ -83,6 +83,16 @@ extension on ThreadCard {
                   ),
                 ),
               ],
+              // 本地资料库的关系徽章（好友 / 关注 / 粉丝）：只读本机、不发请求。
+              // 列表卡片密度高，无记录时完全不占位（不显示「不是好友」这类反向结论）。
+              if (hasUid)
+                SocialRelationChips(
+                  uid: '${item.uid}',
+                  viewerUid: currentViewerUid(context),
+                  host: SiteScope.of(context).host,
+                  leadingSpacing: 6,
+                  fontSize: 10,
+                ),
             ],
           ),
         ),

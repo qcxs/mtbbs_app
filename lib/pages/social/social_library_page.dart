@@ -10,15 +10,20 @@ import 'package:mtbbs/providers/settings_provider.dart';
 import 'package:mtbbs/services/social_library_service.dart';
 import 'package:mtbbs/services/social_sync_service.dart';
 import 'package:mtbbs/widgets/common/filter_search_field.dart';
+import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:provider/provider.dart';
 
 /// 本地资料库：关注 / 粉丝 / 好友 / 收藏的本地搜索与后台补全。
 ///
-/// 后台补全**默认关闭**；开启后只在用户安静时逐页抓取自己的列表，
+/// 后台补全**默认开启**（可关闭）；开启后只在用户安静时逐页抓取自己的列表，
 /// 库为空时节奏积极，有数据后放慢，抓完即停（只定期刷新第 1 页）。
 class SocialLibraryPage extends StatefulWidget {
-  const SocialLibraryPage({super.key});
+  const SocialLibraryPage({super.key, this.initialQuery = ''});
+
+  /// 从搜索页等入口带入的关键词：自动填进搜索框并立即搜一次
+  /// （路由 `/social?q=关键词`，见 `config/router.dart`）
+  final String initialQuery;
 
   @override
   State<SocialLibraryPage> createState() => _SocialLibraryPageState();
@@ -37,6 +42,12 @@ class _SocialLibraryPageState extends State<SocialLibraryPage> {
   @override
   void initState() {
     super.initState();
+    // 带入的关键词先落到 state 再首次搜索：不要等 onChanged 的防抖
+    final initial = widget.initialQuery.trim();
+    if (initial.isNotEmpty) {
+      _searchController.text = initial;
+      _query = initial;
+    }
     _reloadStats();
     SocialSyncService.instance.progress.addListener(_onProgress);
     // 直接读本地库，不发请求
@@ -105,14 +116,33 @@ class _SocialLibraryPageState extends State<SocialLibraryPage> {
   }
 
   Future<void> _syncNow() async {
+    if (!_canManualSync()) return;
     await SocialSyncService.instance.retryNow();
     SocialSyncService.instance.wake();
+    if (mounted) showToast('已开始同步');
   }
 
   /// 强制一次全量（抓到末页并清理陈旧项）
   Future<void> _syncFull() async {
+    if (!_canManualSync()) return;
     await SocialSyncService.instance.retryNow(full: true);
     SocialSyncService.instance.wake();
+    if (mounted) showToast('已开始完整同步（重新抓取全部页）');
+  }
+
+  /// 手动同步的前置条件：开关开着且已登录。
+  /// 否则调度循环根本不会跑，点按钮只会"看起来没反应"。
+  bool _canManualSync() {
+    final settings = context.read<SettingsProvider>();
+    if (!settings.socialSyncEnabled) {
+      showToast('请先开启「后台自动补全」');
+      return false;
+    }
+    if (!context.read<AuthProvider>().isLoggedIn) {
+      showToast('请先登录（只同步当前账号自己的列表）');
+      return false;
+    }
+    return true;
   }
 
   Future<void> _confirmClear() async {
@@ -259,7 +289,7 @@ class _SocialLibraryPageState extends State<SocialLibraryPage> {
             subtitle: Text(
               settings.socialSyncEnabled
                   ? '空闲时逐页抓取自己的列表；库为空时积极，有数据后放慢'
-                  : '默认关闭。开启后只在你不使用 App 时逐步抓取',
+                  : '已关闭。开启后只在你不使用 App 时逐步抓取',
             ),
             secondary: const Icon(Icons.cloud_sync_outlined),
             value: settings.socialSyncEnabled,

@@ -104,7 +104,7 @@ extension SettingsAccessors on SettingsProvider {
   /// 单帖最大缓存大小（KB）
   int get threadCacheMaxKB => _threadCacheMaxKB;
 
-  /// 本地资料库后台补全开关（默认关闭）
+  /// 本地资料库后台补全开关（默认开启）
   bool get socialSyncEnabled => _socialSyncEnabled;
 
   /// 搜索页是否顺带搜本地资料库（默认开启）

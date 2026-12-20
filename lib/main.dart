@@ -142,7 +142,7 @@ void main() async {
   );
   await SessionRegistry.instance.init();
 
-  // 本地资料库后台补全：默认关闭，开启后只在用户安静时逐页抓取**自己的**列表。
+  // 本地资料库后台补全：默认开启（可关闭），开启后只在用户安静时逐页抓取**自己的**列表。
   // 身份用闭包取实时值，切站点 / 切账号无需重启服务。
   SocialSyncService.instance.bindIdentity(
     host: () => SiteStore.instance.host,

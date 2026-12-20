@@ -23,7 +23,7 @@ List<SettingsModel> dataSettings() => [
   ),
   NormalSetting(
     title: '本地资料库',
-    subtitle: '关注/粉丝/好友/收藏的本地搜索；后台补全默认关闭',
+    subtitle: '关注/粉丝/好友/收藏的本地搜索；空闲时后台补全（可关闭）',
     icon: Icons.manage_search,
     onTap: (ctx, s) => ctx.push('/social'),
   ),

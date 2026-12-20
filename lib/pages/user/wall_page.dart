@@ -14,6 +14,7 @@ import 'package:mtbbs/widgets/bbcode/bbcode_controller.dart';
 import 'package:mtbbs/widgets/bbcode/post_html_widget.dart';
 import 'package:mtbbs/widgets/common/page_actions.dart';
 import 'package:mtbbs/widgets/common/read_later_page_action.dart';
+import 'package:mtbbs/widgets/common/social_relation_chips.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:mtbbs/widgets/editor/mini_editor_bar.dart';
@@ -332,7 +333,20 @@ class _WallPageState extends State<WallPage> {
     final routePath = '/user/${widget.uid}/wall';
     return Scaffold(
       appBar: AppBar(
-        title: Text(_title),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: Text(_title, overflow: TextOverflow.ellipsis)),
+            const SizedBox(width: 6),
+            // 留言板主人的本地关系徽章（好友 / 关注 / 粉丝）：只读本机，不发请求
+            SocialRelationChips(
+              uid: _uid,
+              viewerUid: context.select<AuthProvider, String>((a) => a.uid),
+              host: SiteStore.instance.host,
+              fontSize: 9,
+            ),
+          ],
+        ),
         actions: [
           PageActions(
             url: _pageUrl,

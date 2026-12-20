@@ -6,6 +6,8 @@ import 'package:mtbbs/config/brand_colors.dart';
 import 'package:mtbbs/core/app/runtime/app_capabilities.dart';
 import 'package:provider/provider.dart';
 import 'package:mtbbs/models/thread_detail.dart';
+import 'package:mtbbs/models/social_library.dart';
+import 'package:mtbbs/services/social_library_service.dart';
 import 'package:mtbbs/core/app/site/site_scope.dart';
 import 'package:mtbbs/core/app/site/site_store.dart';
 import 'package:mtbbs/core/utils/url/url_builder.dart';
@@ -14,6 +16,7 @@ import 'package:mtbbs/widgets/bbcode/post_html_widget.dart';
 import 'package:mtbbs/widgets/common/app_sheet.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:mtbbs/widgets/common/toast_utils.dart';
+import 'package:mtbbs/widgets/common/social_relation_chips.dart';
 import 'package:mtbbs/widgets/dialog/confirm_dialog.dart';
 
 part 'thread_post_card_header.dart';

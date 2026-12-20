@@ -13,6 +13,7 @@ import 'package:mtbbs/core/utils/logger.dart';
 import 'package:mtbbs/models/social_library.dart';
 import 'package:mtbbs/services/api_service.dart';
 import 'package:mtbbs/services/social_library_service.dart';
+import 'package:mtbbs/services/social_relation_index.dart';
 
 /// 后台同步进度（UI 只读）
 class SocialSyncProgress {
@@ -40,7 +41,7 @@ class SocialSyncProgress {
 /// 后台资料库同步服务。
 ///
 /// 原则：
-/// - **默认关闭**，用户开启后才工作；
+/// - **默认开启**，用户可在设置里关闭；
 /// - 库为空时节奏积极（1.5s/页），有数据后放慢（4.5s/页）；
 /// - 只在用户安静（无触摸、无在途用户请求）且 App 前台时抓取；
 /// - 只抓自己的列表，失败就退避，连续失败就停（绝不重试风暴）；
@@ -61,6 +62,11 @@ class SocialSyncService with WidgetsBindingObserver {
   bool _started = false;
   bool _busy = false;
   int _nextAllowedAt = 0;
+
+  /// 用户手动触发（立即同步 / 完整同步）后为 true：
+  /// 本次调度**不等待空闲门槛**（否则点完按钮要静坐 9 秒才开始，看起来像没反应）；
+  /// 仍要求没有在途用户请求，仍守逐页间隔。手动任务排空后自动复位。
+  bool _manual = false;
   String _scope = '';
   bool _coldStart = true;
   int _coldStartPages = 0;
@@ -107,7 +113,10 @@ class SocialSyncService with WidgetsBindingObserver {
   ///
   /// [full] 为 true 时强制一次全量（抓到末页并清理陈旧项）；
   /// 否则按常规策略（距上次全量不足 30 天就做增量追平）。
+  ///
+  /// 开关没开时直接返回：调度循环不会运行，改状态只会留下脏状态。
   Future<void> retryNow({bool full = false}) async {
+    if (_enabled?.call() != true) return;
     final host = _host?.call() ?? '';
     final rawUid = _viewerUid?.call() ?? '';
     if (host.isEmpty || rawUid.trim().isEmpty) return;
@@ -118,16 +127,18 @@ class SocialSyncService with WidgetsBindingObserver {
       final s = entry.value;
       final blocked = s.isBlocked || s.status == SocialSyncStatus.error;
       _states[entry.key] = s.copyWith(
-        // 强制全量时回到 idle，_pickJob 会开一轮新的全量（从第 1 页）
+        // 强制全量 / 退避 / 出错：回到 idle，_pickJob 会重新开一轮
         status: (full || blocked) ? SocialSyncStatus.idle : s.status,
         failCount: 0,
         backoffUntil: 0,
         refreshAt: 0,
-        // 强制全量：把"上次完整同步"清零，_pickJob 会判定 fullRefreshDue
-        lastCompleteAt: full ? 0 : s.lastCompleteAt,
+        // 强制全量用标志位表达，**不动 lastCompleteAt**：
+        // 只有本轮真的跑完，才由 _runPage 把它更新为完成时间
+        forceFull: full ? true : s.forceFull,
       );
       await _persist(_states[entry.key]!);
     }
+    _manual = true;
     _nextAllowedAt = 0;
   }
 
@@ -135,7 +146,10 @@ class SocialSyncService with WidgetsBindingObserver {
 
   Future<void> _tick() async {
     if (_busy) return;
-    if (_enabled?.call() != true) return;
+    if (_enabled?.call() != true) {
+      _manual = false;
+      return;
+    }
     final host = _host?.call() ?? '';
     final rawUid = _viewerUid?.call() ?? '';
     if (host.isEmpty || rawUid.trim().isEmpty) return;
@@ -148,10 +162,18 @@ class SocialSyncService with WidgetsBindingObserver {
 
     await _ensureScope(host, viewer);
     final threshold = socialIdleThresholdMs(coldStart: _coldStart);
-    if (!RequestActivity.instance.idleFor(threshold)) return;
+    // 手动触发不等空闲门槛（但仍避开在途用户请求）；后台同步必须安静
+    final idleOk = _manual
+        ? RequestActivity.instance.userInFlight == 0
+        : RequestActivity.instance.idleFor(threshold);
+    if (!idleOk) return;
 
     final job = await _pickJob(host, viewer);
-    if (job == null) return;
+    if (job == null) {
+      // 没有可跑的页：手动任务已排空，之后退回正常空闲门槛
+      _manual = false;
+      return;
+    }
 
     _busy = true;
     progress.value = SocialSyncProgress(
@@ -208,7 +230,11 @@ class SocialSyncService with WidgetsBindingObserver {
       if (state.status == SocialSyncStatus.error) continue;
       if (now < state.backoffUntil) continue;
 
-      if (state.status == SocialSyncStatus.idle) {
+      if (state.forceFull) {
+        // 用户点了「完整同步」：无视 refreshAt、无视当前进度，重开一轮全量
+        state = _startRun(state, now, incremental: false);
+        await _persist(state);
+      } else if (state.status == SocialSyncStatus.idle) {
         // 首次同步：全量
         state = _startRun(state, now, incremental: false);
         await _persist(state);
@@ -249,6 +275,8 @@ class SocialSyncService with WidgetsBindingObserver {
     incremental: incremental,
     totalPages: 0,
     hasMore: true,
+    // 标志位在开跑时消耗掉，避免每轮都重新触发全量
+    forceFull: false,
     status: SocialSyncStatus.running,
   );
 
@@ -328,6 +356,13 @@ class SocialSyncService with WidgetsBindingObserver {
         items: items,
         runId: state.runId,
       );
+      // 我的帖子 / 最近回复的列表项带「已关闭 / 回收站」徽标：
+      // 顺带把同 tid 的收藏记录也标成已关闭，完整同步因此能识别关闭帖
+      await SocialLibraryService.instance.recordThreadStatuses(
+        host: host,
+        viewerUid: viewer,
+        items: items,
+      );
     } else {
       newCount = await SocialLibraryService.instance.recordUserPage(
         host: host,
@@ -380,12 +415,14 @@ class SocialSyncService with WidgetsBindingObserver {
             runStartedAt: state.runStartedAt,
           );
         } else {
-          await SocialDatabase.instance.pruneUserEdges(
+          final removed = await SocialDatabase.instance.pruneUserEdges(
             host: host,
             viewer: viewer,
             type: type,
             runStartedAt: state.runStartedAt,
           );
+          // 清掉了取关 / 删好友的旧关系：徽章缓存必须跟着作废
+          if (removed > 0) SocialRelationIndex.instance.invalidate();
         }
       }
       state = state.copyWith(

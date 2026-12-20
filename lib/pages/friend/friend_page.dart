@@ -13,6 +13,7 @@ import 'package:mtbbs/services/social_library_service.dart';
 import 'package:mtbbs/widgets/common/account_header.dart';
 import 'package:mtbbs/widgets/common/filter_search_field.dart';
 import 'package:mtbbs/widgets/common/page_actions.dart';
+import 'package:mtbbs/widgets/common/social_relation_chips.dart';
 import 'package:mtbbs/widgets/common/read_later_page_action.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:mtbbs/widgets/layout/page_error_widget.dart';
@@ -324,6 +325,16 @@ class _FriendPageState extends State<FriendPage> {
                                     ),
                                   ),
                                 ],
+                                // 本地资料库的其它关系（本页已是好友列表 → 不再标「好友」）
+                                const SizedBox(width: 4),
+                                SocialRelationChips(
+                                  uid: uid,
+                                  viewerUid: context
+                                      .read<AuthProvider>()
+                                      .uid,
+                                  host: SiteStore.instance.host,
+                                  showFriend: false,
+                                ),
                               ],
                             ),
                             const SizedBox(height: 2),

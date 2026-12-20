@@ -243,6 +243,16 @@ extension on _UserProfilePageState {
             );
       if (!mounted) return;
       if (result['success'] == true) {
+        // 页面操作是权威动作：本地资料库里的「关注」关系要跟着撤销，
+        // 否则帖子页等处的「关注」徽章会一直显示过期的状态。
+        if (followed && !_session.temporary) {
+          SocialLibraryService.instance.removeUserEdge(
+            host: _session.host,
+            viewerUid: context.read<AuthProvider>().uid,
+            type: SocialListType.following,
+            target: widget.uid,
+          );
+        }
         _setState(() {
           _followBusy = false;
           _profile!['followed'] = !followed;

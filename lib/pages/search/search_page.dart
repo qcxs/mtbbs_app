@@ -178,6 +178,15 @@ class _SearchPageState extends State<SearchPage> {
     context.push('/search/result?kw=${Uri.encodeComponent(kw)}');
   }
 
+  /// 去「本地资料库」搜索：把当前关键词带过去自动填充（`/social?q=`）。
+  ///
+  /// 只读本机、不发请求；这里也不写搜索历史——资料库是"翻自己收过的东西"，
+  /// 不该污染站内搜索历史。
+  void _openSocialLibrary(String query) {
+    final kw = query.trim();
+    context.push('/social${kw.isEmpty ? '' : '?q=${Uri.encodeComponent(kw)}'}');
+  }
+
   Future<void> _addHistory(String text) async {
     if (text.isEmpty) return;
     try {
@@ -343,6 +352,18 @@ class _SearchPageState extends State<SearchPage> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              // 去资料库搜索：带上当前关键词自动填充（`/social?q=`）
+              TextButton.icon(
+                onPressed: () => _openSocialLibrary(text),
+                icon: const Icon(Icons.manage_search, size: 16),
+                label: const Text('资料库搜索', style: TextStyle(fontSize: 12)),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 28),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -351,7 +372,7 @@ class _SearchPageState extends State<SearchPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 2, 4, 2),
               child: Text(
-                '仅显示前 ${_socialHits.length} 条，完整搜索见 设置 → 存储与工具 → 本地资料库',
+                '仅显示前 ${_socialHits.length} 条，点「资料库搜索」查看全部 $_socialTotal 条',
                 style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
               ),
             ),

@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mtbbs/api/home/notice/export.dart' as notice_api;
 import 'package:mtbbs/config/notice_config.dart';
+import 'package:mtbbs/core/app/site/site_store.dart';
+import 'package:mtbbs/core/app/site/viewer_uid.dart';
 import 'package:mtbbs/core/utils/url/url_router.dart';
 import 'package:mtbbs/core/utils/url/url_util.dart';
 import 'package:mtbbs/pages/message/notice_segments.dart';
 import 'package:mtbbs/pages/message/notice_subtype_state.dart';
 import 'package:mtbbs/pages/message/paged_list_state.dart';
 import 'package:mtbbs/services/api_service.dart';
+import 'package:mtbbs/widgets/common/social_relation_chips.dart';
 import 'package:mtbbs/widgets/common/user_avatar.dart';
 import 'package:mtbbs/widgets/layout/state_views.dart';
 
@@ -75,6 +78,28 @@ class _NoticeTabState extends State<NoticeTab>
     // 站点在 authorid 非空时渲染的是对方头像（坛友互动/我的帖子）；
     // 系统提醒/管理工作是 systempm.png 系统图标 → 这里用图标兜底
     final avatarUid = item['avatarUid'] as String? ?? '';
+    // 关系徽章用对方 uid：优先头像 uid，取不到时退回正文里的第一个用户段落 uid
+    final relationUid = avatarUid.isNotEmpty
+        ? avatarUid
+        : (item['userUid'] as String? ?? '');
+
+    final hasFooter =
+        actions.isNotEmpty || time.isNotEmpty || relationUid.isNotEmpty;
+    final avatar = avatarUid.isNotEmpty
+        ? UserAvatar(uid: avatarUid, radius: 18)
+        : Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Icon(
+              Icons.notifications_active,
+              size: 20,
+              color: cs.onSurfaceVariant,
+            ),
+          );
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
@@ -85,74 +110,84 @@ class _NoticeTabState extends State<NoticeTab>
       ),
       child: Padding(
         padding: const EdgeInsets.all(10),
-        child: Column(
+        // 图标/头像放左侧与正文同一行；时间与关系徽章收进右下角，
+        // 不再单独占一行头部，减少卡片空白高度（提高空间利用率）。
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                if (avatarUid.isNotEmpty)
-                  UserAvatar(uid: avatarUid, radius: 18)
-                else
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Icon(
-                      Icons.notifications_active,
-                      size: 20,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ),
-                const SizedBox(width: 10),
-                const Spacer(),
-                if (time.isNotEmpty)
-                  Tooltip(
-                    message: timeTitle.isNotEmpty ? timeTitle : time,
-                    child: Text(
-                      time,
+            avatar,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (segments.isNotEmpty)
+                    buildNoticeSegments(context, segments, includeQuote: true)
+                  else
+                    Text(
+                      item['message'] as String? ?? '',
                       style: TextStyle(
-                        fontSize: 11,
-                        color: cs.onSurfaceVariant,
+                        fontSize: 13,
+                        color: cs.onSurface,
+                        height: 1.4,
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (segments.isNotEmpty)
-              buildNoticeSegments(context, segments, includeQuote: true)
-            else
-              Text(
-                item['message'] as String? ?? '',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: cs.onSurface,
-                  height: 1.4,
-                ),
-              ),
-            if (actions.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final raw in actions)
-                      _buildPendingAction(raw as Map<String, dynamic>),
+                  if (fromNum)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '已折叠同类型提醒',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  if (hasFooter) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        if (actions.isNotEmpty)
+                          Expanded(
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                for (final raw in actions)
+                                  _buildPendingAction(
+                                    raw as Map<String, dynamic>,
+                                  ),
+                              ],
+                            ),
+                          )
+                        else
+                          const Spacer(),
+                        if (actions.isNotEmpty) const SizedBox(width: 8),
+                        // 右下侧：关系徽章 + 时间
+                        SocialRelationChips(
+                          uid: relationUid,
+                          viewerUid: currentViewerUid(context),
+                          host: SiteStore.instance.host,
+                        ),
+                        if (time.isNotEmpty) ...[
+                          if (relationUid.isNotEmpty) const SizedBox(width: 6),
+                          Tooltip(
+                            message: timeTitle.isNotEmpty ? timeTitle : time,
+                            child: Text(
+                              time,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
-                ),
+                ],
               ),
-            if (fromNum)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  '已折叠同类型提醒',
-                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
-                ),
-              ),
+            ),
           ],
         ),
       ),

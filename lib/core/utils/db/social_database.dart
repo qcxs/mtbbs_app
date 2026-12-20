@@ -226,6 +226,75 @@ class SocialDatabase {
     return added;
   }
 
+  /// 删除单条关系（用户在页面上取关 / 移除好友后调用）。
+  ///
+  /// 页面操作是**权威动作**，本地快照必须跟着撤销，否则徽章会与页面状态矛盾。
+  Future<bool> removeEdge({
+    required String host,
+    required String viewer,
+    required SocialListType type,
+    required String target,
+  }) async {
+    if (!await ensureReady()) return false;
+    try {
+      final key = socialEdgeKey(host, viewer, type, target);
+      await _edgeStore.record(key).delete(_db!);
+      return true;
+    } catch (e) {
+      AppLogger.w('SOCIAL', '删除关系失败: $e');
+      return false;
+    }
+  }
+
+  /// 把一批帖子标记为「已关闭」（**正向标记**：只把 false 改 true，不反向清除）。
+  ///
+  /// 收藏页模板不输出主题状态（实测），状态只能来自帖子列表的标题徽标；
+  /// 列表页 / 后台同步看到关闭徽标时顺带调用。只更新**已存在**的记录：
+  /// - 收藏记录（`favorite` 表）；
+  /// - 「我的帖子 / 最近回复」记录（`thread` 表，两个列表各查一次）。
+  ///
+  /// 不做反向清除：搜索结果页等模板不带状态字段，不能用"没看到关闭徽标"
+  /// 推断"已重新开放"，否则会把已知关闭的条目误清掉。
+  /// 返回真正改动的记录条数。
+  Future<int> markClosedTids({
+    required String host,
+    required String viewer,
+    required Iterable<String> tids,
+  }) async {
+    final ids = tids.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+    if (ids.isEmpty || !await ensureReady()) return 0;
+    var changed = 0;
+    try {
+      await _db!.transaction((txn) async {
+        for (final tid in ids) {
+          final favKey = socialFavoriteKey(host, viewer, tid);
+          final fav = await _favoriteStore.record(favKey).get(txn);
+          if (fav != null && fav['closed'] != true) {
+            fav['closed'] = true;
+            await _favoriteStore.record(favKey).put(txn, fav);
+            changed++;
+          }
+          for (final list in const [
+            SocialListType.myThread,
+            SocialListType.myReply,
+          ]) {
+            final key = socialThreadKey(host, viewer, list, tid);
+            final raw = await _threadStore.record(key).get(txn);
+            if (raw != null && raw['closed'] != true) {
+              raw['closed'] = true;
+              await _threadStore.record(key).put(txn, raw);
+              changed++;
+            }
+          }
+        }
+      });
+    } catch (e) {
+      AppLogger.w('SOCIAL', '写入帖子关闭状态失败: $e');
+      return 0;
+    }
+    return changed;
+  }
+
   // ==================== 失效清理 ====================
 
   /// 删除本轮没见到的旧关注/粉丝/好友关系，返回删除条数。

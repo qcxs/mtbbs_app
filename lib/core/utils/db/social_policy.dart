@@ -138,6 +138,8 @@ SocialThread? socialThreadFromItem({
     summary: item['summary']?.toString() ?? '',
     time: item['time']?.toString() ?? '',
     url: item['threadUrl']?.toString() ?? '',
+    // 我的帖子 / 最近回复的列表项带标题状态徽标（已关闭 / 回收站…）
+    closed: socialClosedFromItem(item),
     firstSeenAt: now,
     lastSeenAt: now,
     lastRunId: runId,
@@ -253,3 +255,42 @@ bool socialShouldPrune({
   required bool runComplete,
   required bool sawEmptyPage,
 }) => !incremental && runComplete && !sawEmptyPage;
+
+/// 列表标题状态徽标里，哪些算"已关闭"（资料库搜索时把收藏隐藏）。
+///
+/// 与 `core/app/thread_parsers/parser_utils.dart` 的 `_titleStatusWords` 同源：
+/// 只在**列表**上出现（收藏页模板不输出状态），所以这是"已知关闭"的唯一来源。
+const Set<String> kSocialClosedStatusWords = {
+  '回收站',
+  '关闭',
+  '已关闭',
+  '审核中',
+  '待审核',
+  '已忽略',
+};
+
+/// 由标题状态徽标判断帖子是否已关闭（空 / null = 未关闭）。
+bool socialThreadClosedFromLabels(Iterable<String>? labels) {
+  if (labels == null) return false;
+  for (final label in labels) {
+    if (kSocialClosedStatusWords.contains(label.trim())) return true;
+  }
+  return false;
+}
+
+/// 帖子列表项 → `tid`（`ThreadItem.toJson()` 用 `threadId`）。
+String socialTidFromItem(Map<String, dynamic> item) =>
+    item['threadId']?.toString().trim() ?? '';
+
+/// 帖子列表项 → 是否已关闭（读 `statusLabels`）。
+bool socialClosedFromItem(Map<String, dynamic> item) {
+  final raw = item['statusLabels'];
+  if (raw is! List) return false;
+  return socialThreadClosedFromLabels(raw.map((e) => e.toString()));
+}
+
+/// 搜索结果是否隐藏该帖子：已关闭的不显示，但**自己的帖子（我的帖子）除外**。
+///
+/// 「最近回复」里的关闭帖（例如被关闭的历史签到帖）属于别人的主题，照常过滤。
+bool socialThreadHiddenFromSearch(SocialThread thread) =>
+    thread.closed && thread.list != SocialListType.myThread;
